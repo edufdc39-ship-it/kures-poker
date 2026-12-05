@@ -40,6 +40,11 @@ main{max-width:1100px;margin:0 auto;padding:0 max(4vw,12px) calc(110px + env(saf
 .cloth>span{font-size:13px;color:#cfe8d9}.cloth>b{display:block;font-size:clamp(34px,10vw,52px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini{display:flex;justify-content:center;gap:clamp(16px,7vw,48px);margin-top:8px}.mini span{display:block;font-size:12px;color:#cfe8d9}.mini b{font-size:clamp(16px,4.6vw,20px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card{border-color:#5a3a1e}
+nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{flex:none}
+.dbt{display:inline-block;font-size:12px;padding:0 8px;border-radius:999px;border:1.5px solid var(--neg);color:var(--neg);font-weight:700;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.drow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.drow b{font-size:17px}.drow small{display:block;color:var(--mute);font-size:13px}
+.dr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.dr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.deb{margin-top:8px;padding:10px 12px;border-radius:12px;background:light-dark(#fde5e6,#3d1618);color:var(--neg);font-weight:700;text-align:center}.deb.ok{background:light-dark(#e2f2e8,#153826);color:var(--pos)}
 .felt h1{margin:0 0 2px;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800}
 .felt .sub{color:#bfe0cc;font-size:15px}
 .figs{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;margin-top:18px}
@@ -135,7 +140,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><a href="#mesa" id="t-mesa">Mesa</a><a href="#historial" id="t-historial">Historial</a><a href="#jugadores" id="t-jugadores">Jugadores</a><a href="#ranking" id="t-ranking">Ranking</a><span id="st">Kures Poker</span></nav>
+<nav><a href="#mesa" id="t-mesa">Mesa</a><a href="#historial" id="t-historial">Historial</a><a href="#jugadores" id="t-jugadores">Jugadores</a><a href="#ranking" id="t-ranking">Ranking</a><a href="#deudas" id="t-deudas">Deudas</a><span id="st">Kures Poker</span></nav>
 <main id="app"><div class="empty">Cargando…</div></main>
 <div id="modal" hidden><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
@@ -164,8 +169,14 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 /* ---------- cálculos ---------- */
 function cj(j){const cash=sum(j.e,x=>x.t==='cash'?x.m:0),cta=sum(j.e,x=>x.t==='cuenta'?x.m:0),tot=cash+cta;
   const out=j.s?j.s.f:null,neto=out===null?null:out-cta;return {cash,cta,tot,out,neto,res:out===null?null:out-tot}}
+const DL=()=>(S.deudas&&Array.isArray(S.deudas.items))?S.deudas.items:[];
+function ensureD(){if(!S.deudas||!Array.isArray(S.deudas.items))S.deudas={items:[]};return S.deudas.items}
+function deudaDe(n){const k=norm(n);return sum(DL().filter(d=>norm(d.n)===k&&d.resto>0),d=>d.resto)}
+function aplicarPago(n,m,como,ts){const k=norm(n),L=ensureD().filter(d=>norm(d.n)===k&&d.resto>0).sort((a,b)=>a.ts-b.ts),ap=[];let r=m;
+  for(const d of L){if(r<=0)break;const x=Math.min(r,d.resto);d.resto-=x;(d.pagos||(d.pagos=[])).push({m:x,ts,como});ap.push({id:d.id,m:x});r-=x}return ap}
+function revertir(ap,ts){for(const a of ap||[]){const d=ensureD().find(x=>x.id===a.id);if(!d)continue;d.resto+=a.m;d.pagos=(d.pagos||[]).filter(q=>q.ts!==ts)}}
 function cs(s){let ent=0,cashIn=0,sal=0,pag=0,cob=0,fiado=0,act=0;
-  for(const j of s.j){const c=cj(j);ent+=c.tot;cashIn+=c.cash;if(c.out===null){act++;fiado+=c.cta}else{sal+=c.out;if(c.neto>0)pag+=c.neto;else cob-=c.neto}}
+  for(const j of s.j){const c=cj(j);ent+=c.tot;cashIn+=c.cash;if(c.out===null){act++;fiado+=c.cta}else{sal+=c.out;if(c.neto>0)pag+=c.neto-(j.s.desc||0);else if(c.neto<0)cob+=(j.s.cob!=null?j.s.cob:-c.neto)}}
   const casa=s.casa||0,jack=s.jack||0;return {ent,cashIn,sal,pag,cob,fiado,act,casa,jack,pozo:ent-sal-casa-jack,caja:cashIn-pag+cob-casa-jack}}
 const sesiones=()=>Object.entries(S).filter(([id])=>id.startsWith('s-')).map(([id,s])=>({id,...s})).sort((a,b)=>(b.ini||0)-(a.ini||0));
 const abierta=()=>sesiones().find(s=>!s.cerrada);
@@ -203,10 +214,11 @@ function jug(id){return S[viewId]?.j.find(x=>x.id===id)}
 
 /* ---------- render ---------- */
 function render(){
-  for(const t of ['mesa','historial','jugadores','ranking'])$('#t-'+t).classList.toggle('on',t===view);
+  for(const t of ['mesa','historial','jugadores','ranking','deudas'])$('#t-'+t).classList.toggle('on',t===view);
   if(!loaded){$('#app').innerHTML='<div class="empty">Cargando…</div>';return}
   const kv={},fo=document.activeElement?.id,vid=render.vid;for(const k of ['fc','fj']){const el=$('#'+k);if(el)kv[k]=el.value}
-  $('#app').innerHTML=view==='historial'?rHist():view==='jugadores'?rJug():view==='ranking'?rRank():rMesa();
+  {const nd=new Set(DL().filter(d=>d.resto>0).map(d=>norm(d.n))).size;$('#t-deudas').textContent=nd?'Deudas ('+nd+')':'Deudas'}
+  $('#app').innerHTML=view==='historial'?rHist():view==='jugadores'?rJug():view==='ranking'?rRank():view==='deudas'?rDeu():rMesa();
   render.vid=viewId;if(vid===viewId)for(const k of ['fc','fj']){const el=$('#'+k);if(el&&kv[k]!==undefined)el.value=kv[k]}
   if((fo==='fc'||fo==='fj')&&$('#'+fo))$('#'+fo).focus()
 }
@@ -220,13 +232,13 @@ function rMesa(){
   if(s.cerrada)h+=`<div class="banner"><span>Esta noche está cerrada. Para corregir algo, reabrila.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sbtn" data-a="reabrir">Reabrir</button>${abierta()?'':'<button class="sbtn red" data-a="nueva">Empezar nueva noche</button>'}</span></div>`;
   const tC=sum(act,j=>cj(j).cash),tA=sum(act,j=>cj(j).cta);
   h+=`<div class="card"><h2>En la mesa (${act.length})</h2>`+(act.length?`<table class="pt"><thead><tr><th>Jugador y entradas</th><th class="n">Total</th></tr></thead><tbody>
-   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b><br>${j.e.map(e=>`<span class="fc ${e.t==='cash'?'c':'a'}">${g(e.m)}</span>`).join('')}</td><td class="n"><b style="font-size:18px">${g(cj(j).tot)}</b></td></tr>`).join('')}
+   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}<br>${j.e.map(e=>`<span class="fc ${e.t==='cash'?'c':'a'}">${g(e.m)}</span>`).join('')}</td><td class="n"><b style="font-size:18px">${g(cj(j).tot)}</b></td></tr>`).join('')}
    <tr class="tt"><td><b>Totales</b><br><span class="fc c">Cash ${g(tC)}</span><span class="fc a">A cuenta ${g(tA)}</span></td><td class="n"><b style="font-size:18px">${g(tC+tA)}</b></td></tr></tbody></table>
    <p class="muted">${s.cerrada?'':'Tocá un jugador para ver su detalle, hacer una recompra o retirarlo.'} Verde: cash · Rojo: a cuenta.</p>`:`<div class="empty">Nadie en la mesa${s.cerrada?'':'. Tocá «Anotar entrada» para empezar'}.</div>`)+`</div>`;
   if(!s.cerrada)h+=`<button class="fab" data-a="nent">+ Anotar entrada</button>`;
   if(fue.length)h+=`<div class="card"><h2>Se retiraron (${fue.length})</h2><table class="stack"><thead><tr><th>Jugador</th><th class="n">Entró</th><th class="n">Salió con</th><th class="n">Resultado</th><th class="n">Caja</th><th></th></tr></thead><tbody>
    ${fue.slice().reverse().map(j=>{const x=cj(j);return `<tr><td><b>${esc(j.n)}</b></td><td class="n">${g(x.tot)}${x.cta?` <span class="muted">(${g(x.cta)} a cta.)</span>`:''}</td><td class="n">${g(x.out)}</td><td class="n ${cls(x.res)}">${sg(x.res)}</td>
-   <td class="n">${x.neto>0?`Pagado ${g(x.neto)}`:x.neto<0?`<span class="neg">Cobrado ${g(-x.neto)}</span>`:'A mano'}</td><td>${s.cerrada?'':`<button class="sbtn" data-a="undo" data-id="${j.id}">Deshacer</button>`}</td></tr>`}).join('')}</tbody></table></div>`;
+   <td class="n">${x.neto>0?`Pagado ${g(x.neto-(j.s.desc||0))}${j.s.desc?` <span class="muted">(−${g(j.s.desc)} deuda)</span>`:''}`:x.neto<0?`<span class="neg">Cobrado ${g(j.s.cob!=null?j.s.cob:-x.neto)}${j.s.cob!=null&&j.s.cob<-x.neto?` · debe ${g(-x.neto-j.s.cob)}`:''}</span>`:'A mano'}</td><td>${s.cerrada?'':`<button class="sbtn" data-a="undo" data-id="${j.id}">Deshacer</button>`}</td></tr>`}).join('')}</tbody></table></div>`;
   h+=`<div class="card"><h2>Cierre de la noche</h2>
    <div class="check"><span>Total que entró</span><b>${g(c.ent)}</b></div>
    <div class="check"><span>Salió en fichas</span><b>${g(c.sal)}</b></div>
@@ -244,8 +256,8 @@ function rMesa(){
 function rHist(){
   const L=sesiones();
   if(!L.length)return `<section class="felt"><h1>Historial</h1><div class="sub">Todavía no hay noches guardadas</div></section>`+respH();
-  return `<section class="felt"><h1>Historial</h1><div class="sub">${L.length} ${L.length>1?'noches':'noche'} guardadas</div></section><div class="card"><table class="stack"><thead><tr><th>Fecha</th><th class="n">Jugadores</th><th class="n">Total que entró</th><th class="n">Casa</th><th class="n">Jackpot</th><th>Estado</th><th></th></tr></thead><tbody>
-  ${L.map(s=>{const c=cs(s),np=new Set(s.j.map(j=>norm(j.n))).size;return `<tr><td><b>${esc(fFecha(s.fecha,1))}</b></td><td class="n">${np}</td><td class="n">${g(c.ent)}</td><td class="n">${g(c.casa)}</td><td class="n">${g(c.jack)}</td><td>${s.cerrada?'Cerrada':'<span class="neg">Abierta</span>'}</td>
+  return `<section class="felt"><h1>Historial</h1><div class="sub">${L.length} ${L.length>1?'noches':'noche'} guardadas</div></section><div class="card"><table class="stack"><thead><tr><th>Fecha</th><th class="n">Jugadores</th><th class="n">Total que entró</th><th class="n">Casa</th><th class="n">Jackpot</th><th class="n">Diferencia</th><th>Estado</th><th></th></tr></thead><tbody>
+  ${L.map(s=>{const c=cs(s),np=new Set(s.j.map(j=>norm(j.n))).size;return `<tr><td><b>${esc(fFecha(s.fecha,1))}</b></td><td class="n">${np}</td><td class="n">${g(c.ent)}</td><td class="n">${g(c.casa)}</td><td class="n">${s.cerrada&&c.pozo?`<span class="neg">${c.pozo>0?'Faltó ':'Sobró '}${g(Math.abs(c.pozo))}</span>`:''}</td><td>${s.cerrada?'Cerrada':'<span class="neg">Abierta</span>'}</td>
   <td><span style="display:flex;gap:8px"><button class="sbtn" data-a="abrir" data-id="${esc(s.id)}">Ver</button><button class="sbtn" data-a="borrar" data-id="${esc(s.id)}">Borrar</button></span></td></tr>`}).join('')}</tbody></table></div>`+respH()}
 function respH(){return `<div class="card"><h2>Respaldo de datos</h2><p class="muted" style="margin-top:0">Guardá una copia de todas las noches, jugadores y el jackpot. Mandala a tu WhatsApp o Drive; si cambiás de celu o reinstalás la app, la importás y recuperás todo.</p>
   <div class="two"><button class="btn alt" data-a="exportar">Exportar respaldo</button><button class="btn ghost" data-a="importar">Importar respaldo</button></div>
@@ -300,6 +312,19 @@ function rRank(){const A=agg(),c=RC[rk],L=A.J.slice().sort((a,b)=>c[2](b)-c[2](a
   ${L.slice(3).map((j,i)=>`<div class="rr" data-a="pj" data-k="${A.J.indexOf(j)}"><span class="ps">${i+4}</span><span><b>${esc(j.n)}</b><small>${sub(j)}</small></span><span class="v ${col(j)}">${c[3](j)}</span></div>`).join('')}
   <p class="muted" style="margin-bottom:0">Tocá un jugador para ver su detalle noche por noche.</p></div>`;
   return h}
+function rDeu(){const act=DL().filter(d=>d.resto>0),P={};
+  for(const d of act){const k=norm(d.n),q=P[k]||(P[k]={n:d.n,t:0,it:[]});q.t+=d.resto;q.it.push(d)}
+  const per=Object.values(P).sort((a,b)=>b.t-a.t),tot=sum(per,q=>q.t);
+  const pg=DL().flatMap(d=>(d.pagos||[]).map(q=>({...q,n:d.n}))).sort((a,b)=>b.ts-a.ts);
+  let h=`<section class="felt"><h1>Deudas</h1><div class="sub">${per.length?`Te deben ${g(tot)} · ${per.length} ${per.length===1?'persona':'personas'}`:'Nadie te debe nada'}</div></section>
+  <div class="card"><h2>Quién te debe</h2>${per.length?per.map(q=>`<div class="drow"><div><b>${esc(q.n)}</b>${q.it.sort((a,b)=>a.ts-b.ts).map(d=>`<small>${g(d.resto)} · noche del ${esc(fFecha(d.fecha))}${d.resto<d.monto?` (de ${g(d.monto)})`:''}</small>`).join('')}</div>
+   <div class="dr"><b class="neg">${g(q.t)}</b><button class="sbtn red" data-a="saldar" data-k="${esc(q.n)}">Saldar</button></div></div>`).join(''):'<div class="empty">Nadie te debe. Cuando retirás a alguien que sale debiendo, aparece acá.</div>'}</div>`;
+  if(pg.length)h+=`<div class="card"><details><summary style="cursor:pointer;font-weight:800;font-size:17px;padding:4px 0">Ya saldadas (${pg.length})</summary>${pg.slice(0,100).map(q=>`<div class="check"><span>${esc(fTs(q.ts))} · ${esc(q.n)} <span class="muted">${q.como==='descuento'?'descontado de lo que ganó':'pagó'}</span></span><b class="pos">${g(q.m)}</b></div>`).join('')}</details></div>`;
+  return h}
+function mSaldar(n){const D=deudaDe(n);if(!D)return;
+  modal(`<h2>Saldar deuda de ${esc(n)}</h2><p class="muted" style="margin-top:0">Debe ${g(D)} en total</p><label for="fs">¿Cuánto te pagó?</label><input type="text" id="fs" inputmode="numeric" value="${g(D)}">
+  <div class="chips"><button type="button" class="chipb" data-fs="${D}">Todo (${g(D)})</button></div>
+  <div class="two"><button class="btn ghost" data-a="cancel">Cancelar</button><button class="btn" data-a="oksal" data-k="${esc(n)}">Confirmar pago</button></div>`)}
 function rJug(){
   const A=agg(),max=Math.max(1,...A.J.map(j=>Math.abs(j.res)));
   let h=`<section class="felt"><h1>Jugadores</h1><div class="sub">Quién ganó y quién perdió, noche por noche</div></section>
@@ -314,17 +339,21 @@ function rJug(){
 /* ---------- modales ---------- */
 function modal(h,fo=true){$('#sheet').innerHTML=h;$('#modal').hidden=false;$('#sheet').scrollTop=0;if(fo)setTimeout(()=>{const i=$('#sheet input');if(i)i.focus()},50)}
 function cerrarM(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
-function mRet(id){const j=jug(id),x=cj(j);
-  modal(`<h2>Retirar a ${esc(j.n)}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}</div>
+function mRet(id){const j=jug(id),x=cj(j),D=deudaDe(j.n);
+  modal(`<h2>Retirar a ${esc(j.n)}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}${D?`<span class="tag c">Debía ${g(D)} de antes</span>`:''}</div>
   <label for="ff">¿Con cuánto sale en fichas?</label><input type="text" id="ff" inputmode="numeric" placeholder="0">
   <div class="chips"><button type="button" class="chipb" data-f="0">Sin fichas</button><button type="button" class="chipb" data-f="${x.tot}">Lo mismo que entró</button></div>
-  <div id="rc"></div><div class="two"><button class="btn ghost" data-a="cancel">Cancelar</button><button class="btn" data-a="okret" data-id="${j.id}">Confirmar</button></div>`);
+  <div id="rc"></div><div id="pbox" hidden><label for="fp">¿Cuánto te pagó ahora?</label><input type="text" id="fp" inputmode="numeric" placeholder="0">
+  <div class="chips"><button type="button" class="chipb" data-fp="all">Todo</button><button type="button" class="chipb" data-fp="0">Nada</button></div><div id="qd" class="deb"></div></div>
+  <div class="two"><button class="btn ghost" data-a="cancel">Cancelar</button><button class="btn" data-a="okret" data-id="${j.id}">Confirmar</button></div>`);
   calcRet(id)}
-function calcRet(id){const j=jug(id),x=cj(j),i=$('#ff');if(!i)return;const f=num(i.value),neto=f-x.cta,res=f-x.tot;
-  const has=i.value.trim()!=='';
+function calcRet(id){const j=jug(id),x=cj(j),i=$('#ff');if(!i)return;const f=num(i.value),neto=f-x.cta,res=f-x.tot,D=deudaDe(j.n);
+  const has=i.value.trim()!=='',pb=$('#pbox');
+  if(has&&neto<0){pb.hidden=false;const fp=$('#fp');if(!fp.dataset.t)fp.value=g(-neto);const pa=Math.min(-neto,num(fp.value)),q=-neto-pa;$('#qd').textContent=q?'Queda debiendo '+g(q):'Pagó todo, no queda deuda';$('#qd').className='deb'+(q?'':' ok')}else pb.hidden=true;
+  if(has&&neto>0&&D>0){const desc=Math.min(neto,D),pp=neto-desc;$('#rc').innerHTML=`<div class="res ${pp>0?'pay':''}"><small>${pp>0?'Pagale':'No le pagás nada'}</small><b>${g(pp)}</b><small>${g(neto)} de esta vuelta − ${g(desc)} que debía · ${D-desc>0?'todavía debe '+g(D-desc):'deuda saldada'}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`;return}
   $('#rc').innerHTML=!has?`<div class="res"><small>Poné las fichas con las que se va</small></div>`:
    `<div class="res ${neto>0?'pay':neto<0?'owe':''}"><small>${neto>0?'Pagale':neto<0?'Te debe: cobrale':'Quedan a mano'}</small><b>${g(Math.abs(neto))}</b>
-   <small>${res>0?'Ganó '+g(res):res<0?'Perdió '+g(-res):'Salió igual'}${x.cta?` · se descuentan ${g(Math.min(f,x.cta))} de lo que tenía a cuenta`:''}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`}
+   <small>${res>0?'Ganó '+g(res):res<0?'Perdió '+g(-res):'Salió igual'}${x.cta&&f?` · se descuentan ${g(Math.min(f,x.cta))} de lo que tenía a cuenta`:''}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`}
 function mDetalle(j){const fin=j.N.reduce((a,x)=>(a.push((a.at(-1)||0)+x.r),a),[]);
   modal(`<h2>${esc(j.n)}</h2><div class="kpis"><div class="kpi"><span>Resultado</span><b class="${cls(j.res)}">${sg(j.res)}</b></div><div class="kpi"><span>Noches</span><b>${j.noches}</b></div><div class="kpi"><span>Mejor</span><b class="${cls(j.best)}">${sg(j.best)}</b></div><div class="kpi"><span>Peor</span><b class="${cls(j.worst)}">${sg(j.worst)}</b></div></div>
   ${j.N.length>1?'<div class="muted" style="margin-top:12px">Acumulado noche a noche</div><div class="cum"><svg id="cum"></svg></div>':''}
@@ -350,7 +379,7 @@ function drawSug(){const el=$('#sug');if(!el)return;const q=norm($('#fn').value)
   el.innerHTML=L.length?(q?'':'<span class="muted" style="width:100%">Jugaron antes:</span>')+L.map(n=>`<button type="button" class="pb" data-sug="${esc(n)}" style="height:40px">${esc(n)}</button>`).join(''):''}
 function mFicha(id,re){const j=jug(id);if(!j||j.s){cerrarM();return}const x=cj(j),cer=S[viewId].cerrada;tipo='cash';
   modal(`<div class="shd"><h2>${esc(j.n)}</h2><b>${g(x.tot)}</b></div>
-  <div class="muted" style="margin:2px 0 12px">${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
+  <div class="muted" style="margin:2px 0 12px">${deudaDe(j.n)?`<span class="neg">Debe ${g(deudaDe(j.n))} de antes</span> · `:''}${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
   <div class="erow">${j.e.map((e,i)=>`<span class="muted">${hora(e.ts)}</span><span class="${e.t==='cuenta'?'neg':''}">${e.t==='cash'?'Cash':'A cuenta'}</span><b class="n">${g(e.m)}</b>${cer?'<span></span>':`<button class="x" data-a="delf" data-id="${j.id}" data-i="${i}" aria-label="Borrar entrada">✕</button>`}`).join('')}</div>
   ${cer?'<button class="btn ghost" data-a="cancel">Cerrar</button>':re?`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2 style="font-size:17px">Recompra de ${esc(j.n)}</h2>
    <input type="text" id="fm" inputmode="numeric" placeholder="Monto" enterkeyhint="done">${qChips()}${seg()}
@@ -365,6 +394,8 @@ document.addEventListener('click',e=>{
   const rb=e.target.closest('[data-rk]');if(rb){rk=+rb.dataset.rk;render();return}
   const pk=e.target.closest('[data-pick]');if(pk){pick=pick===pk.dataset.pick?'':pk.dataset.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('on',x.dataset.pick===pick));if(pick){$('#fn').value='';drawSug()}return}
   const t=e.target.closest('[data-t]');if(t){tipo=t.dataset.t;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===tipo));return}
+  const fq=e.target.closest('[data-fp]');if(fq){const ff=$('#fp'),id2=$('[data-a=okret]').dataset.id,x=cj(jug(id2)),owe=Math.max(0,x.cta-num($('#ff').value));ff.value=g(fq.dataset.fp==='all'?owe:0);ff.dataset.t=1;calcRet(id2);return}
+  const fz=e.target.closest('[data-fs]');if(fz){$('#fs').value=g(+fz.dataset.fs);return}
   const f=e.target.closest('[data-f]');if(f){const i=$('#ff');i.value=g(+f.dataset.f);calcRet($('[data-a=okret]').dataset.id);return}
   if(e.target.id==='modal'){cerrarM();return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,s=S[viewId];
@@ -375,10 +406,21 @@ document.addEventListener('click',e=>{
   else if(a==='nent')mEntrada();
   else if(a==='delf'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Borrar?';return}const j=jug(id);j.e.splice(+b.dataset.i,1);if(!j.e.length)s.j=s.j.filter(x=>x!==j);commit(viewId);j.e.length?mFicha(id):cerrarM();toast('Entrada borrada')}
   else if(a==='okent'){const n=pick?jug(pick)?.n||'':$('#fn').value;if(entrada(n,num($('#fm').value),tipo))cerrarM()}
-  else if(a==='okre'){const j=jug(id),m=num($('#fm').value);if(!m){toast('Poné el monto');return}j.e.push({m,t:tipo,ts:Date.now()});commit(viewId);mFicha(id);toast('Recompra de '+j.n+': '+g(m)+(tipo==='cash'?' cash':' a cuenta'))}
-  else if(a==='undo'){const j=jug(id);j.s=null;commit(viewId);toast(j.n+' volvió a la mesa')}
-  else if(a==='okret'){const i=$('#ff');if(i.value.trim()===''){toast('Poné las fichas con las que sale');return}const j=jug(id),f=num(i.value);j.s={f,ts:Date.now()};const n=f-cj(j).cta;cerrarM();commit(viewId);
-    toast(n>0?`Pagale ${g(n)} a ${j.n}`:n<0?`${j.n} te debe ${g(-n)}`:`${j.n} queda a mano`)}
+  else if(a==='okre'){const j=jug(id),m=num($('#fm').value),tp=tipo;if(!m){toast('Poné el monto');return}j.e.push({m,t:tp,ts:Date.now()});cerrarM();commit(viewId);toast('Recompra de '+j.n+': '+g(m)+(tp==='cash'?' cash':' a cuenta'))}
+  else if(a==='undo'){const j=jug(id),so=j.s;if(so&&so.did){const d=DL().find(x=>x.id===so.did);if(d&&d.pagos&&d.pagos.length){toast('No se puede deshacer: esa deuda ya tuvo pagos');return}if(d)S.deudas.items=DL().filter(x=>x.id!==so.did)}
+    if(so)revertir(so.ap,so.ts);j.s=null;persist('deudas');commit(viewId);toast(j.n+' volvió a la mesa')}
+  else if(a==='okret'){const i=$('#ff');if(i.value.trim()===''){toast('Poné las fichas con las que sale');return}
+    const j=jug(id),f=num(i.value),neto=f-cj(j).cta,ts=Date.now(),D=deudaDe(j.n),so={f,ts};let msg;
+    if(neto>0){const desc=Math.min(neto,D);if(desc){so.desc=desc;so.ap=aplicarPago(j.n,desc,'descuento',ts)}const pp=neto-desc;
+      msg=pp>0?`Pagale ${g(pp)} a ${j.n}`+(desc?` (se descontaron ${g(desc)} que debía)`:''):`${j.n}: se descontaron ${g(desc)} de su deuda, no le pagás nada`}
+    else if(neto<0){const owe=-neto,fp=$('#fp'),pa=fp.value.trim()===''?owe:Math.min(owe,num(fp.value)),q=owe-pa;so.cob=pa;
+      if(q>0){const d={id:'d-'+nid(),n:j.n,monto:q,resto:q,sid:viewId,fecha:S[viewId].fecha,ts,pagos:[]};ensureD().push(d);so.did=d.id}
+      msg=q>0?(pa?`${j.n} pagó ${g(pa)} y queda debiendo ${g(q)}`:`${j.n} queda debiendo ${g(q)}`):`${j.n} te pagó ${g(owe)}`}
+    else msg=`${j.n} queda a mano`;
+    j.s=so;cerrarM();persist('deudas');commit(viewId);toast(msg)}
+  else if(a==='saldar')mSaldar(b.dataset.k);
+  else if(a==='oksal'){const n=b.dataset.k,D=deudaDe(n),m=Math.min(D,num($('#fs').value));if(!m){toast('Poné cuánto te pagó');return}
+    aplicarPago(n,m,'pago',Date.now());cerrarM();persist('deudas');render();toast(D-m>0?`${n} pagó ${g(m)} · todavía debe ${g(D-m)}`:`${n} saldó su deuda`)}
   else if(a==='casa'){s.casa=num($('#fc').value);s.jack=num($('#fj').value);commit(viewId);toast('Montos guardados')}
   else if(a==='pagarjp'){const J=jpEstado();
     if(J.abiertas){toast('Cerrá la noche abierta antes de pagar el jackpot');return}
@@ -399,13 +441,14 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const i=e.target;
   if(i.id==='fn'){if(pick){pick='';document.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('on'))}drawSug()}
   if(i.id==='fm'){document.querySelectorAll('[data-q]').forEach(x=>x.style.background='')}
-  if(i.id==='fm'||i.id==='ff'||i.id==='fc'||i.id==='fj'){const v=i.value.replace(/\D/g,'');i.value=v?g(+v):'';if(i.id==='ff')calcRet($('[data-a=okret]').dataset.id)}});
+  if(i.id==='fp'){i.dataset.t=1}
+  if(i.id==='fm'||i.id==='ff'||i.id==='fc'||i.id==='fj'||i.id==='fp'||i.id==='fs'){const v=i.value.replace(/\D/g,'');i.value=v?g(+v):'';if(i.id==='ff'||i.id==='fp')calcRet($('[data-a=okret]').dataset.id)}});
 document.addEventListener('change',e=>{const i=e.target;if(i.id==='fimp'&&i.files&&i.files[0]){importar(i.files[0]);return}if(i.id==='fp'){filt.p=i.value;render()}else if(i.id==='fd'){filt.d=i.value;render()}else if(i.id==='fh'){filt.h=i.value;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)cerrarM();
   if(e.key==='Enter'&&e.target.id==='ff'){e.preventDefault();$('[data-a=okret]').click()}
   if(e.key==='Enter'&&e.target.id==='fn'){e.preventDefault();$('#fm').focus()}
   if(e.key==='Enter'&&e.target.id==='fm'){e.preventDefault();const k=$('[data-a=okent],[data-a=okre]');if(k)k.click()}});
-function route(){cerrarM();const h=location.hash.slice(1);view=['mesa','historial','jugadores','ranking'].includes(h)?h:'mesa';render();window.scrollTo(0,0)}
+function route(){cerrarM();const h=location.hash.slice(1);view=['mesa','historial','jugadores','ranking','deudas'].includes(h)?h:'mesa';render();window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 
 /* ---------- arranque ---------- */
