@@ -411,7 +411,7 @@ function cuentaH(name){const {T,D}=cuentaDatos(name),ln=(t,v,c='',sh=true)=>sh?`
   ${ln('Salió con',g(T.out),'',T.ret>0)}${ln('Resultado',sg(T.res),cls(T.res),T.ret>0)}
   ${ln('Te pagó en efectivo',g(T.ce),'',T.ce>0)}${ln('Te pagó por transferencia',g(T.ct),'trf',T.ct>0)}
   ${ln('Le pagaste en efectivo',g(T.pe),'',T.pe>0)}${ln('Le pagaste por transferencia',g(T.pt),'trf',T.pt>0)}
-  <div class="bigd ${D?'neg':'pos'}">${D?'Te debe '+g(D):'No te debe nada'}</div>${T.act&&T.ctaR?`<div class="muted" style="text-align:center">Y tiene ${g(T.ctaR)} a cuenta en juego</div>`:''}</div>`}
+  ${(()=>{const jg=T.act?T.ctaR:0,tot=D+jg;return `<div class="bigd ${tot?'neg':'pos'}">${tot?'Te debe '+g(tot):'No te debe nada'}</div>${jg?`<div class="muted" style="text-align:center">${D?g(D)+' de deuda + ':''}${g(jg)} a cuenta, todavía en juego. Si gana, se descuenta de sus fichas al retirarse.</div>`:''}`})()}</div>`}
 function resumenTxt(name){const s=S[viewId],{L,D}=cuentaDatos(name),out=[`Resumen de la noche del ${fFecha(s.fecha)} · ${name}`,''];
   const prev=sum(DL().filter(d=>d.sid!==viewId&&norm(d.n)===norm(name)),d=>d.resto+sum((d.pagos||[]).filter(q=>q.ts>=(s.ini||0)),q=>q.m));
   if(prev)out.push(`Debías de antes: ${g(prev)}`,'');
@@ -423,7 +423,8 @@ function resumenTxt(name){const s=S[viewId],{L,D}=cuentaDatos(name),out=[`Resume
       if(x.neto>0){if(q.pe)out.push(`• Te pagué ${g(q.pe)} en efectivo`);if(q.pt)out.push(`• Te pagué ${g(q.pt)} por transferencia`);if(q.desc)out.push(`• Se descontaron ${g(q.desc)} de tu deuda`);if(q.add)out.push(`• Te pagué ${g(q.add)} de más, que se suman a tu deuda`)}
       else if(x.neto<0){out.push(`• Me tenías que pagar ${g(-x.neto)}`);if(q.ce)out.push(`• Me pagaste ${g(q.ce)} en efectivo`);if(q.ct)out.push(`• Me pagaste ${g(q.ct)} por transferencia`);if(q.deu)out.push(`• Quedaste debiendo ${g(q.deu)}`)}}
     else out.push(`• Seguís en la mesa con ${g(x.ctaR)} a cuenta`);out.push('')});
-  out.push(D?`Total que me debés: ${g(D)}`:'No me debés nada');return out.join('\n')}
+  const jg=sum(L.filter(j=>!j.s),j=>cj(j).ctaR),tot=D+jg;
+  out.push(tot?`Total que me debés: ${g(tot)}`+(jg?` (incluye ${g(jg)} a cuenta que seguís jugando)`:''):'No me debés nada');return out.join('\n')}
 async function enviarResumen(name){const txt=resumenTxt(name);try{const SH=plug('Share');if(SH){await SH.share({title:'Resumen '+name,text:txt,dialogTitle:'Enviar resumen'});return}
   await navigator.clipboard.writeText(txt);toast('Resumen copiado: pegalo en WhatsApp')}catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;try{await navigator.clipboard.writeText(txt);toast('Resumen copiado')}catch(_){toast('No se pudo enviar el resumen')}}}
 function mCuenta(name){modal(`<div class="shd"><h2>${esc(name)}</h2></div>${cuentaH(name)}<div class="two"><button class="btn ghost" data-a="cancel">Cerrar</button><button class="btn alt" data-a="resumen" data-k="${esc(name)}">Enviar resumen</button></div>`,false)}
