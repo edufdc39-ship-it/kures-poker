@@ -40,6 +40,8 @@ main{max-width:1100px;margin:0 auto;padding:0 max(4vw,12px) calc(110px + env(saf
 .cloth>span{font-size:13px;color:#cfe8d9}.cloth>b{display:block;font-size:clamp(34px,10vw,52px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini{display:flex;justify-content:center;gap:clamp(16px,7vw,48px);margin-top:8px}.mini span{display:block;font-size:12px;color:#cfe8d9}.mini b{font-size:clamp(16px,4.6vw,20px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card{border-color:#5a3a1e}
+.frow{display:flex;flex-wrap:wrap}
+.tsk{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}.tsk span{font-size:13px;font-weight:700;line-height:1.55}.tsk b{font-size:18px;border-top:1px solid #3a5a48;margin-top:3px;padding-top:2px;min-width:100%;text-align:right}
 nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{flex:none}
 .dbt{display:inline-block;font-size:12px;padding:0 8px;border-radius:999px;border:1.5px solid var(--neg);color:var(--neg);font-weight:700;margin-left:6px;vertical-align:2px;white-space:nowrap}
 .drow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.drow b{font-size:17px}.drow small{display:block;color:var(--mute);font-size:13px}
@@ -222,6 +224,7 @@ function render(){
   render.vid=viewId;if(vid===viewId)for(const k of ['fc','fj']){const el=$('#'+k);if(el&&kv[k]!==undefined)el.value=kv[k]}
   if((fo==='fc'||fo==='fj')&&$('#'+fo))$('#'+fo).focus()
 }
+const tstack=(c,a)=>`<div class="tsk"><span class="pos">Cash ${g(c)}</span><span class="neg">A cuenta ${g(a)}</span><b>${g(c+a)}</b></div>`;
 function rMesa(){
   const s=S[viewId];
   if(!s){return `<section class="felt"><h1>Caja de la noche</h1><div class="sub">No hay ninguna noche abierta</div></section>
@@ -232,8 +235,8 @@ function rMesa(){
   if(s.cerrada)h+=`<div class="banner"><span>Esta noche está cerrada. Para corregir algo, reabrila.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sbtn" data-a="reabrir">Reabrir</button>${abierta()?'':'<button class="sbtn red" data-a="nueva">Empezar nueva noche</button>'}</span></div>`;
   const tC=sum(act,j=>cj(j).cash),tA=sum(act,j=>cj(j).cta);
   h+=`<div class="card"><h2>En la mesa (${act.length})</h2>`+(act.length?`<table class="pt"><thead><tr><th>Jugador y entradas</th><th class="n">Total</th></tr></thead><tbody>
-   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}<br>${j.e.map(e=>`<span class="fc ${e.t==='cash'?'c':'a'}">${g(e.m)}</span>`).join('')}</td><td class="n"><b style="font-size:18px">${g(cj(j).tot)}</b></td></tr>`).join('')}
-   <tr class="tt"><td><b>Totales</b><br><span class="fc c">Cash ${g(tC)}</span><span class="fc a">A cuenta ${g(tA)}</span></td><td class="n"><b style="font-size:18px">${g(tC+tA)}</b></td></tr></tbody></table>
+   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}${['cash','cuenta'].map(t=>{const L=j.e.filter(e=>e.t===t);return L.length?`<div class="frow">${L.map(e=>`<span class="fc ${t==='cash'?'c':'a'}">${g(e.m)}</span>`).join('')}</div>`:''}).join('')}</td><td class="n">${tstack(cj(j).cash,cj(j).cta)}</td></tr>`).join('')}
+   <tr class="tt"><td><b style="font-size:17px">Totales</b></td><td class="n">${tstack(tC,tA)}</td></tr></tbody></table>
    <p class="muted">${s.cerrada?'':'Tocá un jugador para ver su detalle, hacer una recompra o retirarlo.'} Verde: cash · Rojo: a cuenta.</p>`:`<div class="empty">Nadie en la mesa${s.cerrada?'':'. Tocá «Anotar entrada» para empezar'}.</div>`)+`</div>`;
   if(!s.cerrada)h+=`<button class="fab" data-a="nent">+ Anotar entrada</button>`;
   if(fue.length)h+=`<div class="card"><h2>Se retiraron (${fue.length})</h2><table class="stack"><thead><tr><th>Jugador</th><th class="n">Entró</th><th class="n">Salió con</th><th class="n">Resultado</th><th class="n">Caja</th><th></th></tr></thead><tbody>
