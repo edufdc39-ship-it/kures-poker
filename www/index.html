@@ -41,6 +41,7 @@ main{max-width:1100px;margin:0 auto;padding:0 max(4vw,12px) calc(110px + env(saf
 .mini{display:flex;justify-content:center;gap:clamp(16px,7vw,48px);margin-top:8px}.mini span{display:block;font-size:12px;color:#cfe8d9}.mini b{font-size:clamp(16px,4.6vw,20px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card{border-color:#5a3a1e}
 .frow{display:flex;flex-wrap:wrap}
+.vt{display:inline-block;font-size:12px;font-weight:700;padding:0 8px;border-radius:999px;margin-left:6px;vertical-align:2px;background:light-dark(#e9e2f7,#2a2340);color:light-dark(#5b3fa0,#c9b6ff);white-space:nowrap}
 .fc.t{background:light-dark(#fff3cc,#3a3010);color:light-dark(#8a6400,#f2c14e)}.trf{color:light-dark(#8a6400,#f2c14e)}
 .seg{grid-template-columns:repeat(3,minmax(0,1fr))}.seg button.on.trb{background:#9a7410}
 .opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:12px;border:1.5px solid var(--line);border-radius:14px;margin-top:10px;background:var(--soft);cursor:pointer;color:inherit;font:inherit}
@@ -241,6 +242,8 @@ function render(){
 }
 const tstack=x=>`<div class="tsk"><span class="pos">Cash ${g(x.cash)}</span>${x.tr?`<span class="trf">Transf. ${g(x.tr)}</span>`:''}<span class="neg">A cuenta ${g(x.cta)}</span>${x.abo?`<span class="muted" style="font-size:12px">Ya pagó ${g(x.abo)} a cta.</span>`:''}<b>${g(x.tot)}</b></div>`;
 const FC={cash:'c',transf:'t',cuenta:'a'};
+function vuelta(j){const s=S[viewId];if(!s)return '';const k=norm(j.n),L=s.j.filter(x=>norm(x.n)===k).sort((a,b)=>(a.e[0]?.ts||0)-(b.e[0]?.ts||0));return L.length>1?(L.indexOf(j)+1)+'ª vuelta':''}
+const vtag=j=>{const v=vuelta(j);return v?`<span class="vt">${v}</span>`:''};
 function payTxt(j){const x=cj(j),q=pg(j),P=[];
   if(x.neto>0){if(q.pe)P.push(`Pagado ${g(q.pe)} efect.`);if(q.pt)P.push(`<span class="trf">Pagado ${g(q.pt)} transf.</span>`);if(q.desc)P.push(`<span class="muted">−${g(q.desc)} de su deuda</span>`);if(q.add)P.push(`<span class="neg">+${g(q.add)} a su deuda</span>`);return P.join('<br>')||'A mano'}
   if(x.neto<0){if(q.ce)P.push(`Cobrado ${g(q.ce)} efect.`);if(q.ct)P.push(`<span class="trf">Cobrado ${g(q.ct)} transf.</span>`);if(q.deu)P.push(`<span class="neg">Quedó debiendo ${g(q.deu)}</span>`);return P.join('<br>')}
@@ -255,12 +258,12 @@ function rMesa(){
   if(s.cerrada)h+=`<div class="banner"><span>Esta noche está cerrada. Para corregir algo, reabrila.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sbtn" data-a="reabrir">Reabrir</button>${abierta()?'':'<button class="sbtn red" data-a="nueva">Empezar nueva noche</button>'}</span></div>`;
   const TT=act.map(cj).reduce((a,x)=>{for(const k of ['cash','tr','cta','abo','tot'])a[k]+=x[k];return a},{cash:0,tr:0,cta:0,abo:0,tot:0});
   h+=`<div class="card"><h2>En la mesa (${act.length})</h2>`+(act.length?`<table class="pt"><thead><tr><th>Jugador y entradas</th><th class="n">Total</th></tr></thead><tbody>
-   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}${['cash','transf','cuenta'].map(t=>{const L=j.e.filter(e=>e.t===t);return L.length?`<div class="frow">${L.map(e=>`<span class="fc ${FC[t]}">${g(e.m)}</span>`).join('')}</div>`:''}).join('')}</td><td class="n">${tstack(cj(j))}</td></tr>`).join('')}
+   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${vtag(j)}${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}${['cash','transf','cuenta'].map(t=>{const L=j.e.filter(e=>e.t===t);return L.length?`<div class="frow">${L.map(e=>`<span class="fc ${FC[t]}">${g(e.m)}</span>`).join('')}</div>`:''}).join('')}</td><td class="n">${tstack(cj(j))}</td></tr>`).join('')}
    <tr class="tt"><td><b style="font-size:17px">Totales</b></td><td class="n">${tstack(TT)}</td></tr></tbody></table>
    <p class="muted">${s.cerrada?'':'Tocá un jugador para ver su detalle, hacer una recompra o retirarlo.'} Verde: cash · Amarillo: transferencia · Rojo: a cuenta.</p>`:`<div class="empty">Nadie en la mesa${s.cerrada?'':'. Tocá «Anotar entrada» para empezar'}.</div>`)+`</div>`;
   if(!s.cerrada)h+=`<button class="fab" data-a="nent">+ Anotar entrada</button>`;
   if(fue.length)h+=`<div class="card"><h2>Se retiraron (${fue.length})</h2><table class="stack"><thead><tr><th>Jugador</th><th class="n">Cash</th><th class="n">A cuenta</th><th class="n">Salió con</th><th class="n">Resultado</th><th class="n">Pago</th><th></th></tr></thead><tbody>
-   ${fue.slice().reverse().map(j=>{const x=cj(j);return `<tr class="pr" data-a="cuenta" data-k="${esc(j.n)}"><td><b>${esc(j.n)}</b></td><td class="n">${g(x.cash)}${x.tr?` <span class="trf">+${g(x.tr)} transf.</span>`:''}</td><td class="n">${g(x.cta)}${x.abo?` <span class="muted">(pagó ${g(x.abo)})</span>`:''}</td><td class="n">${g(x.out)}</td><td class="n ${cls(x.res)}">${sg(x.res)}</td>
+   ${fue.slice().reverse().map(j=>{const x=cj(j);return `<tr class="pr" data-a="cuenta" data-k="${esc(j.n)}"><td><b>${esc(j.n)}</b>${vtag(j)}</td><td class="n">${g(x.cash)}${x.tr?` <span class="trf">+${g(x.tr)} transf.</span>`:''}</td><td class="n">${g(x.cta)}${x.abo?` <span class="muted">(pagó ${g(x.abo)})</span>`:''}</td><td class="n">${g(x.out)}</td><td class="n ${cls(x.res)}">${sg(x.res)}</td>
    <td class="n">${payTxt(j)}</td><td>${s.cerrada?'':`<button class="sbtn" data-a="undo" data-id="${j.id}">Deshacer</button>`}</td></tr>`}).join('')}</tbody></table><p class="muted">Tocá un jugador para ver su cuenta de la noche.</p></div>`;
   const ln=(t,v,c='',show=true)=>show?`<div class="check"><span>${t}</span><b class="${c}">${v}</b></div>`:'';
   h+=`<div class="card"><h2>Cierre de la noche</h2>
@@ -365,7 +368,7 @@ function modal(h,fo=true){$('#sheet').innerHTML=h;$('#modal').hidden=false;$('#s
 function cerrarM(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
 let retMode='desc';
 function mRet(id){const j=jug(id),x=cj(j),D=deudaDe(j.n);retMode='desc';
-  modal(`<h2>Retirar a ${esc(j.n)}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.tr?`<span class="tag">Transf. ${g(x.tr)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}${x.abo?`<span class="tag">Ya pagó ${g(x.abo)} a cta.</span>`:''}${D?`<span class="tag c">Debía ${g(D)} de antes</span>`:''}</div>
+  modal(`<h2>Retirar a ${esc(j.n)}${vuelta(j)?' · '+vuelta(j):''}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.tr?`<span class="tag">Transf. ${g(x.tr)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}${x.abo?`<span class="tag">Ya pagó ${g(x.abo)} a cta.</span>`:''}${D?`<span class="tag c">Debía ${g(D)} de antes</span>`:''}</div>
   <label for="ff">¿Con cuánto sale en fichas?</label><input type="text" id="ff" inputmode="numeric" placeholder="0">
   <div class="chips"><button type="button" class="chipb" data-f="0">Sin fichas</button><button type="button" class="chipb" data-f="${x.tot}">Lo mismo que entró</button></div>
   <div id="rc"></div>
@@ -446,7 +449,7 @@ function drawSug(){const el=$('#sug');if(!el)return;const q=norm($('#fn').value)
 function mFicha(id,re){const j=jug(id);if(!j||j.s){cerrarM();return}const x=cj(j),cer=S[viewId].cerrada;tipo='cash';
   const LB={cash:'Cash',transf:'Transferencia',cuenta:'A cuenta'};
   modal(`<div class="shd"><h2>${esc(j.n)}</h2><b>${g(x.tot)}</b></div>
-  <div class="muted" style="margin:2px 0 12px">${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.tr?' · Transf. '+g(x.tr):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
+  <div class="muted" style="margin:2px 0 12px">${vuelta(j)?`<span class="vt" style="margin:0 6px 0 0">${vuelta(j)}</span>`:''}${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.tr?' · Transf. '+g(x.tr):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
   <div class="erow">${j.e.map((e,i)=>`<span class="muted">${hora(e.ts)}</span><span class="${e.t==='cuenta'?'neg':e.t==='transf'?'trf':''}">${LB[e.t]}</span><b class="n">${g(e.m)}</b>${cer?'<span></span>':`<button class="x" data-a="delf" data-id="${j.id}" data-i="${i}" aria-label="Borrar entrada">✕</button>`}`).join('')}
   ${(j.ab||[]).map((a,i)=>`<span class="muted">${hora(a.ts)}</span><span class="pos">Pagó a cuenta${a.tr&&a.ef?'':a.tr?' (transf.)':' (efect.)'}</span><b class="n">−${g((a.ef||0)+(a.tr||0))}</b>${cer?'<span></span>':`<button class="x" data-a="delab" data-id="${j.id}" data-i="${i}" aria-label="Borrar pago">✕</button>`}`).join('')}</div>
   ${re===1?`<div class="secbox"><h2 style="font-size:17px">Recompra de ${esc(j.n)}</h2>
