@@ -412,15 +412,20 @@ function mDetalle(j){const fin=j.N.reduce((a,x)=>(a.push((a.at(-1)||0)+x.r),a),[
     const X=i=>p+i*(W-2*p)/(fin.length-1),Y=v=>p+(hi-v)*(H-2*p)/r,last=fin.at(-1);
     s.innerHTML=`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".25"/><polyline fill="none" stroke="${last>=0?'var(--pos)':'var(--neg)'}" stroke-width="2.5" stroke-linejoin="round" points="${fin.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>${fin.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${v>=0?'var(--pos)':'var(--neg)'}"/>`).join('')}`})}
 function cuentaDatos(name){const s=S[viewId],k=norm(name),L=s.j.filter(j=>norm(j.n)===k).sort((a,b)=>(a.e[0]?.ts||0)-(b.e[0]?.ts||0));
-  const T={cash:0,tr:0,cta:0,out:0,res:0,ret:0,pe:0,pt:0,ce:0,ct:0,ctaR:0,act:false};
-  for(const q of (s.cobD||[]).filter(q=>norm(q.n)===k)){T.ce+=q.ef||0;T.ct+=q.tr||0}
-  for(const j of L){const x=cj(j);T.cash+=x.cash;T.tr+=x.tr;T.cta+=x.cta;T.ce+=x.abE;T.ct+=x.abT;if(j.s){const q=pg(j);T.out+=x.out;T.res+=x.res;T.ret++;T.pe+=q.pe;T.pt+=q.pt;T.ce+=q.ce;T.ct+=q.ct}else{T.act=true;T.ctaR+=x.ctaR}}
+  const T={cash:0,tr:0,cta:0,out:0,res:0,ret:0,pe:0,pt:0,ce:0,ct:0,ctaR:0,act:false,ceD:0,ctD:0,desc:0};
+  for(const q of (s.cobD||[]).filter(q=>norm(q.n)===k)){T.ceD+=q.ef||0;T.ctD+=q.tr||0}
+  T.prev=sum(DL().filter(d=>d.sid!==viewId&&norm(d.n)===k),d=>d.resto+sum((d.pagos||[]).filter(q=>q.ts>=(s.ini||0)),q=>q.m));
+  for(const j of L){const x=cj(j);T.cash+=x.cash;T.tr+=x.tr;T.cta+=x.cta;T.ce+=x.abE;T.ct+=x.abT;if(j.s){const q=pg(j);T.out+=x.out;T.res+=x.res;T.ret++;T.pe+=q.pe;T.pt+=q.pt;T.ce+=q.ce;T.ct+=q.ct;T.desc+=q.desc}else{T.act=true;T.ctaR+=x.ctaR}}
   return {L,T,D:deudaDe(name)}}
 function cuentaH(name){const {T,D}=cuentaDatos(name),ln=(t,v,c='',sh=true)=>sh?`<div class="check"><span>${t}</span><b class="${c}">${v}</b></div>`:'';
+  const dd=T.prev>0||T.ceD+T.ctD>0;
   return `<div class="cn"><div class="sec2">Cuenta de la noche</div>
+  ${ln('Debía de otras noches',g(T.prev),'neg',T.prev>0)}
   ${ln('Entró en cash',g(T.cash))}${ln('Entró por transferencia',g(T.tr),'trf',T.tr>0)}${ln('Entró a cuenta',g(T.cta),'neg')}
   ${ln('Salió con',g(T.out),'',T.ret>0)}${ln('Resultado',sg(T.res),cls(T.res),T.ret>0)}
-  ${ln('Te pagó en efectivo',g(T.ce),'',T.ce>0)}${ln('Te pagó por transferencia',g(T.ct),'trf',T.ct>0)}
+  ${dd?`${ln('Te pagó de lo de hoy · efectivo',g(T.ce),'',T.ce>0)}${ln('Te pagó de lo de hoy · transf.',g(T.ct),'trf',T.ct>0)}
+   ${ln('Te pagó de la deuda anterior · efectivo',g(T.ceD),'',T.ceD>0)}${ln('Te pagó de la deuda anterior · transf.',g(T.ctD),'trf',T.ctD>0)}${ln('Descontado de lo que ganó',g(T.desc),'',T.desc>0)}`
+   :`${ln('Te pagó en efectivo',g(T.ce),'',T.ce>0)}${ln('Te pagó por transferencia',g(T.ct),'trf',T.ct>0)}`}
   ${ln('Le pagaste en efectivo',g(T.pe),'',T.pe>0)}${ln('Le pagaste por transferencia',g(T.pt),'trf',T.pt>0)}
   ${(()=>{const jg=T.act?T.ctaR:0,tot=D+jg;return `<div class="bigd ${tot?'neg':'pos'}">${tot?'Te debe '+g(tot):'No te debe nada'}</div>${jg?`<div class="muted" style="text-align:center">${D?g(D)+' de deuda + ':''}${g(jg)} a cuenta, todavía en juego. Si gana, se descuenta de sus fichas al retirarse.</div>`:''}`})()}</div>`}
 function resumenTxt(name){const s=S[viewId],{L,D}=cuentaDatos(name),out=[`Resumen de la noche del ${fFecha(s.fecha)} · ${name}`,''];
