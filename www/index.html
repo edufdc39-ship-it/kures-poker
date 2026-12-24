@@ -41,6 +41,14 @@ main{max-width:1100px;margin:0 auto;padding:0 max(4vw,12px) calc(110px + env(saf
 .mini{display:flex;justify-content:center;gap:clamp(16px,7vw,48px);margin-top:8px}.mini span{display:block;font-size:12px;color:#cfe8d9}.mini b{font-size:clamp(16px,4.6vw,20px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card{border-color:#5a3a1e}
 .frow{display:flex;flex-wrap:wrap}
+.fc.t{background:light-dark(#fff3cc,#3a3010);color:light-dark(#8a6400,#f2c14e)}.trf{color:light-dark(#8a6400,#f2c14e)}
+.seg{grid-template-columns:repeat(3,minmax(0,1fr))}.seg button.on.trb{background:#9a7410}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:12px;border:1.5px solid var(--line);border-radius:14px;margin-top:10px;background:var(--soft);cursor:pointer;color:inherit;font:inherit}
+.opt.on{border-color:var(--pos);background:light-dark(#e2f2e8,#123222)}.opt b{display:block}.opt small{color:var(--mute);font-size:13px}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--mute);flex:none;margin-top:2px}.opt.on .dot{border-color:var(--pos);background:radial-gradient(var(--pos) 45%,transparent 50%)}
+.sub2{font-size:12px;margin-top:8px}#plb{margin-top:14px;color:var(--ink);font-weight:700;font-size:15px}
+.cn{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--soft)}.sec2{font-weight:800;margin-bottom:4px}
+.bigd{font-size:24px;font-weight:800;text-align:center;margin-top:10px}.secbox{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .tsk{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}.tsk span{font-size:13px;font-weight:700;line-height:1.55}.tsk b{font-size:18px;border-top:1px solid #3a5a48;margin-top:3px;padding-top:2px;min-width:100%;text-align:right}
 nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{flex:none}
 .dbt{display:inline-block;font-size:12px;padding:0 8px;border-radius:999px;border:1.5px solid var(--neg);color:var(--neg);font-weight:700;margin-left:6px;vertical-align:2px;white-space:nowrap}
@@ -169,17 +177,24 @@ function setSt(t){$('#st').textContent=t}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
 
 /* ---------- cálculos ---------- */
-function cj(j){const cash=sum(j.e,x=>x.t==='cash'?x.m:0),cta=sum(j.e,x=>x.t==='cuenta'?x.m:0),tot=cash+cta;
-  const out=j.s?j.s.f:null,neto=out===null?null:out-cta;return {cash,cta,tot,out,neto,res:out===null?null:out-tot}}
+function cj(j){const sm=t=>sum(j.e,x=>x.t===t?x.m:0),cash=sm('cash'),tr=sm('transf'),cta=sm('cuenta'),tot=cash+tr+cta;
+  const ab=j.ab||[],abE=sum(ab,x=>x.ef||0),abT=sum(ab,x=>x.tr||0),abo=abE+abT,ctaR=cta-abo;
+  const out=j.s?j.s.f:null,neto=out===null?null:out-ctaR;return {cash,tr,cta,tot,abE,abT,abo,ctaR,out,neto,res:out===null?null:out-tot}}
+function pg(j){const x=cj(j),s=j.s||{};let pe=0,pt=0,ce=0,ct=0;
+  if(x.neto>0){if(s.pe!=null){pe=s.pe;pt=s.pt||0}else pe=x.neto-(s.desc||0)}
+  else if(x.neto<0){if(s.ce!=null){ce=s.ce;ct=s.ct||0}else ce=(s.cob!=null?s.cob:-x.neto)}
+  const deu=x.neto<0?Math.max(0,-x.neto-ce-ct):0,add=s.add||0,desc=s.desc||0;return {pe,pt,ce,ct,deu,add,desc}}
+const TL={cash:'cash',transf:'por transferencia',cuenta:'a cuenta'};
 const DL=()=>(S.deudas&&Array.isArray(S.deudas.items))?S.deudas.items:[];
 function ensureD(){if(!S.deudas||!Array.isArray(S.deudas.items))S.deudas={items:[]};return S.deudas.items}
 function deudaDe(n){const k=norm(n);return sum(DL().filter(d=>norm(d.n)===k&&d.resto>0),d=>d.resto)}
 function aplicarPago(n,m,como,ts){const k=norm(n),L=ensureD().filter(d=>norm(d.n)===k&&d.resto>0).sort((a,b)=>a.ts-b.ts),ap=[];let r=m;
   for(const d of L){if(r<=0)break;const x=Math.min(r,d.resto);d.resto-=x;(d.pagos||(d.pagos=[])).push({m:x,ts,como});ap.push({id:d.id,m:x});r-=x}return ap}
 function revertir(ap,ts){for(const a of ap||[]){const d=ensureD().find(x=>x.id===a.id);if(!d)continue;d.resto+=a.m;d.pagos=(d.pagos||[]).filter(q=>q.ts!==ts)}}
-function cs(s){let ent=0,cashIn=0,sal=0,pag=0,cob=0,fiado=0,act=0;
-  for(const j of s.j){const c=cj(j);ent+=c.tot;cashIn+=c.cash;if(c.out===null){act++;fiado+=c.cta}else{sal+=c.out;if(c.neto>0)pag+=c.neto-(j.s.desc||0);else if(c.neto<0)cob+=(j.s.cob!=null?j.s.cob:-c.neto)}}
-  const casa=s.casa||0,jack=s.jack||0;return {ent,cashIn,sal,pag,cob,fiado,act,casa,jack,pozo:ent-sal-casa-jack,caja:cashIn-pag+cob-casa-jack}}
+function cs(s){let ent=0,cashIn=0,trIn=0,ctaIn=0,sal=0,pe=0,pt=0,ce=0,ct=0,fiado=0,act=0,deuN=0;
+  for(const j of s.j){const c=cj(j);ent+=c.tot;cashIn+=c.cash;trIn+=c.tr;ctaIn+=c.cta;ce+=c.abE;ct+=c.abT;
+    if(c.out===null){act++;fiado+=c.ctaR}else{sal+=c.out;const q=pg(j);pe+=q.pe;pt+=q.pt;ce+=q.ce;ct+=q.ct;deuN+=q.deu+q.add}}
+  const casa=s.casa||0,jack=s.jack||0;return {ent,cashIn,trIn,ctaIn,sal,pe,pt,ce,ct,deuN,pag:pe+pt,cob:ce+ct,fiado,act,casa,jack,pozo:ent-sal-casa-jack,caja:cashIn-pe+ce-casa-jack}}
 const sesiones=()=>Object.entries(S).filter(([id])=>id.startsWith('s-')).map(([id,s])=>({id,...s})).sort((a,b)=>(b.ini||0)-(a.ini||0));
 const abierta=()=>sesiones().find(s=>!s.cerrada);
 const fTs=ts=>{try{return new Date(ts).toLocaleDateString('es-PY',{day:'2-digit',month:'2-digit',year:'numeric'})}catch(e){return ''}};
@@ -211,7 +226,7 @@ function entrada(nombre,m,t){
   let j=s.j.find(x=>!x.s&&norm(x.n)===norm(nombre)),re=!!j;
   if(!j){j={id:nid(),n:nombre,e:[],s:null};s.j.push(j)}
   j.e.push({m,t,ts:Date.now()});commit(viewId);
-  toast((re?'Recompra de ':'Entró ')+nombre+': '+g(m)+(t==='cash'?' cash':' a cuenta'));return true}
+  toast((re?'Recompra de ':'Entró ')+nombre+': '+g(m)+' '+TL[t]);return true}
 function jug(id){return S[viewId]?.j.find(x=>x.id===id)}
 
 /* ---------- render ---------- */
@@ -224,7 +239,12 @@ function render(){
   render.vid=viewId;if(vid===viewId)for(const k of ['fc','fj']){const el=$('#'+k);if(el&&kv[k]!==undefined)el.value=kv[k]}
   if((fo==='fc'||fo==='fj')&&$('#'+fo))$('#'+fo).focus()
 }
-const tstack=(c,a)=>`<div class="tsk"><span class="pos">Cash ${g(c)}</span><span class="neg">A cuenta ${g(a)}</span><b>${g(c+a)}</b></div>`;
+const tstack=x=>`<div class="tsk"><span class="pos">Cash ${g(x.cash)}</span>${x.tr?`<span class="trf">Transf. ${g(x.tr)}</span>`:''}<span class="neg">A cuenta ${g(x.cta)}</span>${x.abo?`<span class="muted" style="font-size:12px">Ya pagó ${g(x.abo)} a cta.</span>`:''}<b>${g(x.tot)}</b></div>`;
+const FC={cash:'c',transf:'t',cuenta:'a'};
+function payTxt(j){const x=cj(j),q=pg(j),P=[];
+  if(x.neto>0){if(q.pe)P.push(`Pagado ${g(q.pe)} efect.`);if(q.pt)P.push(`<span class="trf">Pagado ${g(q.pt)} transf.</span>`);if(q.desc)P.push(`<span class="muted">−${g(q.desc)} de su deuda</span>`);if(q.add)P.push(`<span class="neg">+${g(q.add)} a su deuda</span>`);return P.join('<br>')||'A mano'}
+  if(x.neto<0){if(q.ce)P.push(`Cobrado ${g(q.ce)} efect.`);if(q.ct)P.push(`<span class="trf">Cobrado ${g(q.ct)} transf.</span>`);if(q.deu)P.push(`<span class="neg">Quedó debiendo ${g(q.deu)}</span>`);return P.join('<br>')}
+  return 'A mano'}
 function rMesa(){
   const s=S[viewId];
   if(!s){return `<section class="felt"><h1>Caja de la noche</h1><div class="sub">No hay ninguna noche abierta</div></section>
@@ -233,22 +253,23 @@ function rMesa(){
   let h=`<section class="mhead"><h1>${s.cerrada?'Noche cerrada':'Caja de la noche'}</h1><div class="sub">${esc(fFecha(s.fecha,1))} · ${act.length} en la mesa · ${fue.length} se retiraron · Jackpot ${g(jpEstado().acc)}</div>
   <div class="rail"><div class="cloth"><span>Pozo en la mesa</span><b>${g(c.pozo)}</b><div class="mini"><div><span>Efectivo en caja</span><b>${g(c.caja)}</b></div><div><span>A cuenta</span><b>${g(c.fiado)}</b></div></div></div></div></section>`;
   if(s.cerrada)h+=`<div class="banner"><span>Esta noche está cerrada. Para corregir algo, reabrila.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sbtn" data-a="reabrir">Reabrir</button>${abierta()?'':'<button class="sbtn red" data-a="nueva">Empezar nueva noche</button>'}</span></div>`;
-  const tC=sum(act,j=>cj(j).cash),tA=sum(act,j=>cj(j).cta);
+  const TT=act.map(cj).reduce((a,x)=>{for(const k of ['cash','tr','cta','abo','tot'])a[k]+=x[k];return a},{cash:0,tr:0,cta:0,abo:0,tot:0});
   h+=`<div class="card"><h2>En la mesa (${act.length})</h2>`+(act.length?`<table class="pt"><thead><tr><th>Jugador y entradas</th><th class="n">Total</th></tr></thead><tbody>
-   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}${['cash','cuenta'].map(t=>{const L=j.e.filter(e=>e.t===t);return L.length?`<div class="frow">${L.map(e=>`<span class="fc ${t==='cash'?'c':'a'}">${g(e.m)}</span>`).join('')}</div>`:''}).join('')}</td><td class="n">${tstack(cj(j).cash,cj(j).cta)}</td></tr>`).join('')}
-   <tr class="tt"><td><b style="font-size:17px">Totales</b></td><td class="n">${tstack(tC,tA)}</td></tr></tbody></table>
-   <p class="muted">${s.cerrada?'':'Tocá un jugador para ver su detalle, hacer una recompra o retirarlo.'} Verde: cash · Rojo: a cuenta.</p>`:`<div class="empty">Nadie en la mesa${s.cerrada?'':'. Tocá «Anotar entrada» para empezar'}.</div>`)+`</div>`;
+   ${act.map(j=>`<tr class="pr" data-a="ficha" data-id="${j.id}"><td><b style="font-size:17px">${esc(j.n)}</b>${deudaDe(j.n)?`<span class="dbt">Debe ${g(deudaDe(j.n))}</span>`:''}${['cash','transf','cuenta'].map(t=>{const L=j.e.filter(e=>e.t===t);return L.length?`<div class="frow">${L.map(e=>`<span class="fc ${FC[t]}">${g(e.m)}</span>`).join('')}</div>`:''}).join('')}</td><td class="n">${tstack(cj(j))}</td></tr>`).join('')}
+   <tr class="tt"><td><b style="font-size:17px">Totales</b></td><td class="n">${tstack(TT)}</td></tr></tbody></table>
+   <p class="muted">${s.cerrada?'':'Tocá un jugador para ver su detalle, hacer una recompra o retirarlo.'} Verde: cash · Amarillo: transferencia · Rojo: a cuenta.</p>`:`<div class="empty">Nadie en la mesa${s.cerrada?'':'. Tocá «Anotar entrada» para empezar'}.</div>`)+`</div>`;
   if(!s.cerrada)h+=`<button class="fab" data-a="nent">+ Anotar entrada</button>`;
-  if(fue.length)h+=`<div class="card"><h2>Se retiraron (${fue.length})</h2><table class="stack"><thead><tr><th>Jugador</th><th class="n">Entró</th><th class="n">Salió con</th><th class="n">Resultado</th><th class="n">Caja</th><th></th></tr></thead><tbody>
-   ${fue.slice().reverse().map(j=>{const x=cj(j);return `<tr><td><b>${esc(j.n)}</b></td><td class="n">${g(x.tot)}${x.cta?` <span class="muted">(${g(x.cta)} a cta.)</span>`:''}</td><td class="n">${g(x.out)}</td><td class="n ${cls(x.res)}">${sg(x.res)}</td>
-   <td class="n">${x.neto>0?`Pagado ${g(x.neto-(j.s.desc||0))}${j.s.desc?` <span class="muted">(−${g(j.s.desc)} deuda)</span>`:''}`:x.neto<0?`<span class="neg">Cobrado ${g(j.s.cob!=null?j.s.cob:-x.neto)}${j.s.cob!=null&&j.s.cob<-x.neto?` · debe ${g(-x.neto-j.s.cob)}`:''}</span>`:'A mano'}</td><td>${s.cerrada?'':`<button class="sbtn" data-a="undo" data-id="${j.id}">Deshacer</button>`}</td></tr>`}).join('')}</tbody></table></div>`;
+  if(fue.length)h+=`<div class="card"><h2>Se retiraron (${fue.length})</h2><table class="stack"><thead><tr><th>Jugador</th><th class="n">Cash</th><th class="n">A cuenta</th><th class="n">Salió con</th><th class="n">Resultado</th><th class="n">Pago</th><th></th></tr></thead><tbody>
+   ${fue.slice().reverse().map(j=>{const x=cj(j);return `<tr class="pr" data-a="cuenta" data-k="${esc(j.n)}"><td><b>${esc(j.n)}</b></td><td class="n">${g(x.cash)}${x.tr?` <span class="trf">+${g(x.tr)} transf.</span>`:''}</td><td class="n">${g(x.cta)}${x.abo?` <span class="muted">(pagó ${g(x.abo)})</span>`:''}</td><td class="n">${g(x.out)}</td><td class="n ${cls(x.res)}">${sg(x.res)}</td>
+   <td class="n">${payTxt(j)}</td><td>${s.cerrada?'':`<button class="sbtn" data-a="undo" data-id="${j.id}">Deshacer</button>`}</td></tr>`}).join('')}</tbody></table><p class="muted">Tocá un jugador para ver su cuenta de la noche.</p></div>`;
+  const ln=(t,v,c='',show=true)=>show?`<div class="check"><span>${t}</span><b class="${c}">${v}</b></div>`:'';
   h+=`<div class="card"><h2>Cierre de la noche</h2>
-   <div class="check"><span>Total que entró</span><b>${g(c.ent)}</b></div>
-   <div class="check"><span>Salió en fichas</span><b>${g(c.sal)}</b></div>
-   <div class="check"><span>Pagado a jugadores</span><b>${g(c.pag)}</b></div>
-   <div class="check"><span>Cobrado de deudas a cuenta</span><b>${g(c.cob)}</b></div>
-   <div class="check"><span>Sacado por la casa</span><b>${g(c.casa)}</b></div>
-   <div class="check"><span>Para el jackpot</span><b>${g(c.jack)}</b></div>
+   ${ln('Entró en cash',g(c.cashIn))}${ln('Entró por transferencia',g(c.trIn),'trf',c.trIn>0)}${ln('Entró a cuenta',g(c.ctaIn))}
+   ${ln('Salió en fichas',g(c.sal))}
+   ${ln('Pagado en efectivo',g(c.pe))}${ln('Pagado por transferencia',g(c.pt),'trf',c.pt>0)}
+   ${ln('Cobrado en efectivo',g(c.ce))}${ln('Cobrado por transferencia',g(c.ct),'trf',c.ct>0)}
+   ${ln('Quedó debiendo',g(c.deuN),'neg',c.deuN>0)}
+   ${ln('Sacado por la casa',g(c.casa))}${ln('Para el jackpot',g(c.jack))}
    <div class="check"><span>Pozo restante</span><b class="${c.act?'':c.pozo?'neg':'pos'}">${g(c.pozo)}</b></div>
    ${s.cerrada?'':`<div class="two" style="margin-top:14px;align-items:end"><div><label for="fc">Para la casa (comida, limpieza…)</label><input type="text" id="fc" inputmode="numeric" value="${c.casa?g(c.casa):''}" placeholder="0"></div><div><label for="fj">Para el jackpot</label><input type="text" id="fj" inputmode="numeric" value="${c.jack?g(c.jack):''}" placeholder="0"></div></div>
    <button class="btn ghost" data-a="casa" style="margin-top:10px">Guardar montos</button>
@@ -342,21 +363,36 @@ function rJug(){
 /* ---------- modales ---------- */
 function modal(h,fo=true){$('#sheet').innerHTML=h;$('#modal').hidden=false;$('#sheet').scrollTop=0;if(fo)setTimeout(()=>{const i=$('#sheet input');if(i)i.focus()},50)}
 function cerrarM(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
-function mRet(id){const j=jug(id),x=cj(j),D=deudaDe(j.n);
-  modal(`<h2>Retirar a ${esc(j.n)}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}${D?`<span class="tag c">Debía ${g(D)} de antes</span>`:''}</div>
+let retMode='desc';
+function mRet(id){const j=jug(id),x=cj(j),D=deudaDe(j.n);retMode='desc';
+  modal(`<h2>Retirar a ${esc(j.n)}</h2><div class="tags"><span class="tag">Entró ${g(x.tot)}</span>${x.cash?`<span class="tag">Cash ${g(x.cash)}</span>`:''}${x.tr?`<span class="tag">Transf. ${g(x.tr)}</span>`:''}${x.cta?`<span class="tag c">A cuenta ${g(x.cta)}</span>`:''}${x.abo?`<span class="tag">Ya pagó ${g(x.abo)} a cta.</span>`:''}${D?`<span class="tag c">Debía ${g(D)} de antes</span>`:''}</div>
   <label for="ff">¿Con cuánto sale en fichas?</label><input type="text" id="ff" inputmode="numeric" placeholder="0">
   <div class="chips"><button type="button" class="chipb" data-f="0">Sin fichas</button><button type="button" class="chipb" data-f="${x.tot}">Lo mismo que entró</button></div>
-  <div id="rc"></div><div id="pbox" hidden><label for="fp">¿Cuánto te pagó ahora?</label><input type="text" id="fp" inputmode="numeric" placeholder="0">
-  <div class="chips"><button type="button" class="chipb" data-fp="all">Todo</button><button type="button" class="chipb" data-fp="0">Nada</button></div><div id="qd" class="deb"></div></div>
+  <div id="rc"></div>
+  <div id="ropt" hidden><button type="button" class="opt" data-mo="desc"><span class="dot"></span><span><b>Descontar de su deuda</b><small id="od1"></small></span></button><button type="button" class="opt" data-mo="igual"><span class="dot"></span><span><b>Pagarle igual</b><small>Le pagás y lo que le diste se suma a su deuda</small></span></button></div>
+  <div id="pbox" hidden><label id="plb"></label><div class="two"><div><label for="xe" class="sub2">Efectivo</label><input type="text" id="xe" inputmode="numeric" placeholder="0"></div><div><label for="xt" class="sub2">Transferencia</label><input type="text" id="xt" inputmode="numeric" placeholder="0"></div></div>
+  <div class="chips" id="xqs"></div><div id="qd" class="deb"></div></div>
   <div class="two"><button class="btn ghost" data-a="cancel">Cancelar</button><button class="btn" data-a="okret" data-id="${j.id}">Confirmar</button></div>`);
   calcRet(id)}
-function calcRet(id){const j=jug(id),x=cj(j),i=$('#ff');if(!i)return;const f=num(i.value),neto=f-x.cta,res=f-x.tot,D=deudaDe(j.n);
-  const has=i.value.trim()!=='',pb=$('#pbox');
-  if(has&&neto<0){pb.hidden=false;const fp=$('#fp');if(!fp.dataset.t)fp.value=g(-neto);const pa=Math.min(-neto,num(fp.value)),q=-neto-pa;$('#qd').textContent=q?'Queda debiendo '+g(q):'Pagó todo, no queda deuda';$('#qd').className='deb'+(q?'':' ok')}else pb.hidden=true;
-  if(has&&neto>0&&D>0){const desc=Math.min(neto,D),pp=neto-desc;$('#rc').innerHTML=`<div class="res ${pp>0?'pay':''}"><small>${pp>0?'Pagale':'No le pagás nada'}</small><b>${g(pp)}</b><small>${g(neto)} de esta vuelta − ${g(desc)} que debía · ${D-desc>0?'todavía debe '+g(D-desc):'deuda saldada'}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`;return}
-  $('#rc').innerHTML=!has?`<div class="res"><small>Poné las fichas con las que se va</small></div>`:
-   `<div class="res ${neto>0?'pay':neto<0?'owe':''}"><small>${neto>0?'Pagale':neto<0?'Te debe: cobrale':'Quedan a mano'}</small><b>${g(Math.abs(neto))}</b>
-   <small>${res>0?'Ganó '+g(res):res<0?'Perdió '+g(-res):'Salió igual'}${x.cta&&f?` · se descuentan ${g(Math.min(f,x.cta))} de lo que tenía a cuenta`:''}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`}
+function retCtx(id){const j=jug(id),x=cj(j),i=$('#ff'),has=!!i&&i.value.trim()!=='',f=num(i?i.value:''),neto=f-x.ctaR,D=deudaDe(j.n);
+  let T=0,comp=false,kind='';if(has&&neto>0){kind='pay';T=(D>0&&retMode==='desc')?Math.max(0,neto-D):neto;comp=D===0||retMode==='desc'}else if(has&&neto<0){kind='cob';T=-neto}
+  return {j,x,has,f,neto,D,T,comp,kind}}
+function calcRet(id){const C=retCtx(id),{x,has,f,neto,D,kind}=C;if(!$('#ff'))return;const res=f-x.tot,xe=$('#xe'),xt=$('#xt');
+  $('#ropt').hidden=!(kind==='pay'&&D>0);document.querySelectorAll('[data-mo]').forEach(b=>b.classList.toggle('on',b.dataset.mo===retMode));
+  if(kind==='pay'&&D>0)$('#od1').textContent=neto>=D?`Le pagás ${g(neto-D)} · deuda saldada`:`No le pagás nada · queda debiendo ${g(D-neto)}`;
+  const showP=kind==='cob'||(kind==='pay'&&!(retMode==='desc'&&C.T===0));$('#pbox').hidden=!showP;
+  if(showP){if(!xe.dataset.t){xe.value=g(C.T);xt.value='0'}
+    $('#plb').textContent=kind==='pay'?'¿Cómo le pagaste?':'¿Cuánto te pagó ahora?';
+    $('#xqs').innerHTML=`<button type="button" class="chipb" data-xq="ef">Todo efectivo</button><button type="button" class="chipb" data-xq="tr">Todo transferencia</button>${kind==='cob'?'<button type="button" class="chipb" data-xq="0">Nada</button>':''}`;
+    const P=num(xe.value)+num(xt.value),qd=$('#qd');
+    if(kind==='cob'){const q=C.T-P;qd.textContent=q>0?'Queda debiendo '+g(q):'Pagó todo, no queda deuda';qd.className='deb'+(q>0?'':' ok')}
+    else{const nd=D-neto+P;if(P<neto-D&&P<neto){qd.textContent='Te falta pagarle '+g(Math.max(neto-D,0)-P);qd.className='deb'}
+      else{qd.textContent=nd>0?`Le pagás ${g(P)} · queda debiendo ${g(nd)}`:`Le pagás ${g(P)}${D?' · deuda saldada':''}`;qd.className='deb'+(nd>0?'':' ok')}}}
+  if(!has){$('#rc').innerHTML=`<div class="res"><small>Poné las fichas con las que se va</small></div>`;return}
+  if(kind==='pay'&&D>0&&retMode==='desc'){const desc=Math.min(neto,D),pp=neto-desc;$('#rc').innerHTML=`<div class="res ${pp>0?'pay':''}"><small>${pp>0?'Pagale':'No le pagás nada'}</small><b>${g(pp)}</b><small>${g(neto)} de esta vuelta − ${g(desc)} que debía · ${D-desc>0?'todavía debe '+g(D-desc):'deuda saldada'}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`;return}
+  if(kind==='pay'&&D>0){$('#rc').innerHTML=`<div class="res pay"><small>Ganó en esta vuelta</small><b>${g(neto)}</b><small>Debía ${g(D)} de antes</small><small>Se descuenta del pozo: ${g(f)}</small></div>`;return}
+  $('#rc').innerHTML=`<div class="res ${neto>0?'pay':neto<0?'owe':''}"><small>${neto>0?'Pagale':neto<0?'Te debe: cobrale':'Quedan a mano'}</small><b>${g(Math.abs(neto))}</b>
+   <small>${res>0?'Ganó '+g(res):res<0?'Perdió '+g(-res):'Salió igual'}${x.ctaR&&f?` · se descuentan ${g(Math.min(f,x.ctaR))} de lo que tenía a cuenta`:''}</small><small>Se descuenta del pozo: ${g(f)}</small></div>`}
 function mDetalle(j){const fin=j.N.reduce((a,x)=>(a.push((a.at(-1)||0)+x.r),a),[]);
   modal(`<h2>${esc(j.n)}</h2><div class="kpis"><div class="kpi"><span>Resultado</span><b class="${cls(j.res)}">${sg(j.res)}</b></div><div class="kpi"><span>Noches</span><b>${j.noches}</b></div><div class="kpi"><span>Mejor</span><b class="${cls(j.best)}">${sg(j.best)}</b></div><div class="kpi"><span>Peor</span><b class="${cls(j.worst)}">${sg(j.worst)}</b></div></div>
   ${j.N.length>1?'<div class="muted" style="margin-top:12px">Acumulado noche a noche</div><div class="cum"><svg id="cum"></svg></div>':''}
@@ -365,9 +401,35 @@ function mDetalle(j){const fin=j.N.reduce((a,x)=>(a.push((a.at(-1)||0)+x.r),a),[
   const s=$('#cum');if(!s)return;requestAnimationFrame(()=>{const W=s.clientWidth,H=s.clientHeight,p=8,lo=Math.min(0,...fin),hi=Math.max(0,...fin),r=hi-lo||1;
     const X=i=>p+i*(W-2*p)/(fin.length-1),Y=v=>p+(hi-v)*(H-2*p)/r,last=fin.at(-1);
     s.innerHTML=`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".25"/><polyline fill="none" stroke="${last>=0?'var(--pos)':'var(--neg)'}" stroke-width="2.5" stroke-linejoin="round" points="${fin.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>${fin.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${v>=0?'var(--pos)':'var(--neg)'}"/>`).join('')}`})}
+function cuentaDatos(name){const s=S[viewId],k=norm(name),L=s.j.filter(j=>norm(j.n)===k).sort((a,b)=>(a.e[0]?.ts||0)-(b.e[0]?.ts||0));
+  const T={cash:0,tr:0,cta:0,out:0,res:0,ret:0,pe:0,pt:0,ce:0,ct:0,ctaR:0,act:false};
+  for(const j of L){const x=cj(j);T.cash+=x.cash;T.tr+=x.tr;T.cta+=x.cta;T.ce+=x.abE;T.ct+=x.abT;if(j.s){const q=pg(j);T.out+=x.out;T.res+=x.res;T.ret++;T.pe+=q.pe;T.pt+=q.pt;T.ce+=q.ce;T.ct+=q.ct}else{T.act=true;T.ctaR+=x.ctaR}}
+  return {L,T,D:deudaDe(name)}}
+function cuentaH(name){const {T,D}=cuentaDatos(name),ln=(t,v,c='',sh=true)=>sh?`<div class="check"><span>${t}</span><b class="${c}">${v}</b></div>`:'';
+  return `<div class="cn"><div class="sec2">Cuenta de la noche</div>
+  ${ln('Entró en cash',g(T.cash))}${ln('Entró por transferencia',g(T.tr),'trf',T.tr>0)}${ln('Entró a cuenta',g(T.cta),'neg')}
+  ${ln('Salió con',g(T.out),'',T.ret>0)}${ln('Resultado',sg(T.res),cls(T.res),T.ret>0)}
+  ${ln('Te pagó en efectivo',g(T.ce),'',T.ce>0)}${ln('Te pagó por transferencia',g(T.ct),'trf',T.ct>0)}
+  ${ln('Le pagaste en efectivo',g(T.pe),'',T.pe>0)}${ln('Le pagaste por transferencia',g(T.pt),'trf',T.pt>0)}
+  <div class="bigd ${D?'neg':'pos'}">${D?'Te debe '+g(D):'No te debe nada'}</div>${T.act&&T.ctaR?`<div class="muted" style="text-align:center">Y tiene ${g(T.ctaR)} a cuenta en juego</div>`:''}</div>`}
+function resumenTxt(name){const s=S[viewId],{L,D}=cuentaDatos(name),out=[`Resumen de la noche del ${fFecha(s.fecha)} · ${name}`,''];
+  const prev=sum(DL().filter(d=>d.sid!==viewId&&norm(d.n)===norm(name)),d=>d.resto+sum((d.pagos||[]).filter(q=>q.ts>=(s.ini||0)),q=>q.m));
+  if(prev)out.push(`Debías de antes: ${g(prev)}`,'');
+  L.forEach((j,i)=>{const x=cj(j);out.push(L.length>1?`${i+1}ª vuelta:`:'En la mesa:');
+    const pr=[];if(x.cash)pr.push(`${g(x.cash)} en efectivo`);if(x.tr)pr.push(`${g(x.tr)} por transferencia`);if(x.cta)pr.push(`${g(x.cta)} a cuenta`);
+    out.push(`• Entraste ${g(x.tot)}: ${pr.join(', ')}`);
+    if(x.abo)out.push(`• Durante la noche me pagaste ${g(x.abo)} de lo que tenías a cuenta`);
+    if(j.s){const q=pg(j);out.push(`• Saliste con ${g(x.out)} → ${x.res>0?'ganaste '+g(x.res):x.res<0?'perdiste '+g(-x.res):'saliste igual'}`);
+      if(x.neto>0){if(q.pe)out.push(`• Te pagué ${g(q.pe)} en efectivo`);if(q.pt)out.push(`• Te pagué ${g(q.pt)} por transferencia`);if(q.desc)out.push(`• Se descontaron ${g(q.desc)} de tu deuda`);if(q.add)out.push(`• Te pagué ${g(q.add)} de más, que se suman a tu deuda`)}
+      else if(x.neto<0){out.push(`• Me tenías que pagar ${g(-x.neto)}`);if(q.ce)out.push(`• Me pagaste ${g(q.ce)} en efectivo`);if(q.ct)out.push(`• Me pagaste ${g(q.ct)} por transferencia`);if(q.deu)out.push(`• Quedaste debiendo ${g(q.deu)}`)}}
+    else out.push(`• Seguís en la mesa con ${g(x.ctaR)} a cuenta`);out.push('')});
+  out.push(D?`Total que me debés: ${g(D)}`:'No me debés nada');return out.join('\n')}
+async function enviarResumen(name){const txt=resumenTxt(name);try{const SH=plug('Share');if(SH){await SH.share({title:'Resumen '+name,text:txt,dialogTitle:'Enviar resumen'});return}
+  await navigator.clipboard.writeText(txt);toast('Resumen copiado: pegalo en WhatsApp')}catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;try{await navigator.clipboard.writeText(txt);toast('Resumen copiado')}catch(_){toast('No se pudo enviar el resumen')}}}
+function mCuenta(name){modal(`<div class="shd"><h2>${esc(name)}</h2></div>${cuentaH(name)}<div class="two"><button class="btn ghost" data-a="cancel">Cerrar</button><button class="btn alt" data-a="resumen" data-k="${esc(name)}">Enviar resumen</button></div>`,false)}
 const hora=ts=>new Date(ts).toLocaleTimeString('es-PY',{hour:'2-digit',minute:'2-digit',hour12:false});
 const qChips=()=>`<div class="chips">${QUICK.map(q=>`<button type="button" class="chipb" data-q="${q}">${g(q)}</button>`).join('')}</div>`;
-const seg=()=>`<div class="seg"><button type="button" data-t="cash" class="on">Cash</button><button type="button" data-t="cuenta" class="cta">A cuenta</button></div>`;
+const seg=()=>`<div class="seg"><button type="button" data-t="cash" class="on">Cash</button><button type="button" data-t="transf" class="trb">Transf.</button><button type="button" data-t="cuenta" class="cta">A cuenta</button></div>`;
 let pick='';
 function mEntrada(){const s=S[viewId];if(!s||s.cerrada)return;const act=s.j.filter(j=>!j.s);tipo='cash';pick='';
   const cnt={},enM=new Set(act.map(j=>norm(j.n)));for(const x of sesiones())for(const n of new Set(x.j.map(j=>j.n))){const k=norm(n);if(!enM.has(k))(cnt[k]||(cnt[k]={n,c:0})).c++}
@@ -381,13 +443,20 @@ function drawSug(){const el=$('#sug');if(!el)return;const q=norm($('#fn').value)
   const L=sugL.filter(n=>!q||norm(n).includes(q)&&norm(n)!==q).slice(0,8);
   el.innerHTML=L.length?(q?'':'<span class="muted" style="width:100%">Jugaron antes:</span>')+L.map(n=>`<button type="button" class="pb" data-sug="${esc(n)}" style="height:40px">${esc(n)}</button>`).join(''):''}
 function mFicha(id,re){const j=jug(id);if(!j||j.s){cerrarM();return}const x=cj(j),cer=S[viewId].cerrada;tipo='cash';
+  const LB={cash:'Cash',transf:'Transferencia',cuenta:'A cuenta'};
   modal(`<div class="shd"><h2>${esc(j.n)}</h2><b>${g(x.tot)}</b></div>
-  <div class="muted" style="margin:2px 0 12px">${deudaDe(j.n)?`<span class="neg">Debe ${g(deudaDe(j.n))} de antes</span> · `:''}${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
-  <div class="erow">${j.e.map((e,i)=>`<span class="muted">${hora(e.ts)}</span><span class="${e.t==='cuenta'?'neg':''}">${e.t==='cash'?'Cash':'A cuenta'}</span><b class="n">${g(e.m)}</b>${cer?'<span></span>':`<button class="x" data-a="delf" data-id="${j.id}" data-i="${i}" aria-label="Borrar entrada">✕</button>`}`).join('')}</div>
-  ${cer?'<button class="btn ghost" data-a="cancel">Cerrar</button>':re?`<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><h2 style="font-size:17px">Recompra de ${esc(j.n)}</h2>
+  <div class="muted" style="margin:2px 0 12px">${j.e.length} ${j.e.length>1?'entradas':'entrada'}${x.cash?' · Cash '+g(x.cash):''}${x.tr?' · Transf. '+g(x.tr):''}${x.cta?` · <span class="neg">A cuenta ${g(x.cta)}</span>`:''}</div>
+  <div class="erow">${j.e.map((e,i)=>`<span class="muted">${hora(e.ts)}</span><span class="${e.t==='cuenta'?'neg':e.t==='transf'?'trf':''}">${LB[e.t]}</span><b class="n">${g(e.m)}</b>${cer?'<span></span>':`<button class="x" data-a="delf" data-id="${j.id}" data-i="${i}" aria-label="Borrar entrada">✕</button>`}`).join('')}
+  ${(j.ab||[]).map((a,i)=>`<span class="muted">${hora(a.ts)}</span><span class="pos">Pagó a cuenta${a.tr&&a.ef?'':a.tr?' (transf.)':' (efect.)'}</span><b class="n">−${g((a.ef||0)+(a.tr||0))}</b>${cer?'<span></span>':`<button class="x" data-a="delab" data-id="${j.id}" data-i="${i}" aria-label="Borrar pago">✕</button>`}`).join('')}</div>
+  ${re===1?`<div class="secbox"><h2 style="font-size:17px">Recompra de ${esc(j.n)}</h2>
    <input type="text" id="fm" inputmode="numeric" placeholder="Monto" enterkeyhint="done">${qChips()}${seg()}
    <div class="two"><button class="btn ghost" data-a="ficha" data-id="${j.id}">Cancelar</button><button class="btn" data-a="okre" data-id="${j.id}">Anotar recompra</button></div></div>`
-  :`<div class="two"><button class="btn ghost" data-a="refi" data-id="${j.id}">+ Recompra</button><button class="btn" data-a="ret" data-id="${j.id}">Retirar</button></div>`}`,!!re)}
+  :re===2?`<div class="secbox"><h2 style="font-size:17px">Pagó a cuenta</h2><p class="muted" style="margin-top:0">Tiene ${g(x.ctaR)} a cuenta. ¿Cuánto te pagó?</p>
+   <div class="two"><div><label for="ae" class="sub2">Efectivo</label><input type="text" id="ae" inputmode="numeric" placeholder="0"></div><div><label for="at" class="sub2">Transferencia</label><input type="text" id="at" inputmode="numeric" placeholder="0"></div></div>
+   <div class="chips"><button type="button" class="chipb" data-aq="ef" data-v="${x.ctaR}">Todo efectivo</button><button type="button" class="chipb" data-aq="tr" data-v="${x.ctaR}">Todo transferencia</button></div>
+   <div class="two"><button class="btn ghost" data-a="ficha" data-id="${j.id}">Cancelar</button><button class="btn" data-a="okab" data-id="${j.id}">Anotar pago</button></div></div>`
+  :`${cuentaH(j.n)}${cer?'<button class="btn ghost" data-a="cancel">Cerrar</button>':`<div class="two"><button class="btn ghost" data-a="refi" data-id="${j.id}">+ Recompra</button><button class="btn" data-a="ret" data-id="${j.id}">Retirar</button></div>
+   <div class="two" style="margin-top:0">${x.ctaR>0?`<button class="btn ghost" data-a="abo" data-id="${j.id}">Pagó a cuenta</button>`:'<span></span>'}<button class="btn ghost" data-a="resumen" data-k="${esc(j.n)}">Enviar resumen</button></div>`}`}`,!!re)}
 function confirmar(txt,btn,fn){modal(`<h2>${txt}</h2><div class="two"><button class="btn ghost" data-a="cancel">Cancelar</button><button class="btn" data-a="okc">${btn}</button></div>`);confirmar.fn=fn}
 
 /* ---------- eventos ---------- */
@@ -397,7 +466,10 @@ document.addEventListener('click',e=>{
   const rb=e.target.closest('[data-rk]');if(rb){rk=+rb.dataset.rk;render();return}
   const pk=e.target.closest('[data-pick]');if(pk){pick=pick===pk.dataset.pick?'':pk.dataset.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('on',x.dataset.pick===pick));if(pick){$('#fn').value='';drawSug()}return}
   const t=e.target.closest('[data-t]');if(t){tipo=t.dataset.t;document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===tipo));return}
-  const fq=e.target.closest('[data-fp]');if(fq){const ff=$('#fp'),id2=$('[data-a=okret]').dataset.id,x=cj(jug(id2)),owe=Math.max(0,x.cta-num($('#ff').value));ff.value=g(fq.dataset.fp==='all'?owe:0);ff.dataset.t=1;calcRet(id2);return}
+  const mo=e.target.closest('[data-mo]');if(mo){retMode=mo.dataset.mo;$('#xe').dataset.t='';calcRet($('[data-a=okret]').dataset.id);return}
+  const xq=e.target.closest('[data-xq]');if(xq){const id2=$('[data-a=okret]').dataset.id,C=retCtx(id2),xe=$('#xe'),xt=$('#xt');const T=C.kind==='pay'&&retMode==='igual'&&C.D>0?Math.max(num(xe.value)+num(xt.value),C.neto):C.T;
+    xe.value=g(xq.dataset.xq==='ef'?T:0);xt.value=g(xq.dataset.xq==='tr'?T:0);xe.dataset.t=1;calcRet(id2);return}
+  const aq=e.target.closest('[data-aq]');if(aq){$('#ae').value=g(aq.dataset.aq==='ef'?+aq.dataset.v:0);$('#at').value=g(aq.dataset.aq==='tr'?+aq.dataset.v:0);return}
   const fz=e.target.closest('[data-fs]');if(fz){$('#fs').value=g(+fz.dataset.fs);return}
   const f=e.target.closest('[data-f]');if(f){const i=$('#ff');i.value=g(+f.dataset.f);calcRet($('[data-a=okret]').dataset.id);return}
   if(e.target.id==='modal'){cerrarM();return}
@@ -406,19 +478,27 @@ document.addEventListener('click',e=>{
   else if(a==='ret')mRet(id);
   else if(a==='ficha')mFicha(id);
   else if(a==='refi')mFicha(id,1);
+  else if(a==='abo')mFicha(id,2);
+  else if(a==='cuenta')mCuenta(b.dataset.k);
+  else if(a==='resumen')enviarResumen(b.dataset.k);
+  else if(a==='okab'){const j=jug(id),x=cj(j),ef=num($('#ae').value),tr=num($('#at').value);if(!ef&&!tr){toast('Poné cuánto te pagó');return}if(ef+tr>x.ctaR){toast('Es más de lo que tiene a cuenta ('+g(x.ctaR)+')');return}
+    (j.ab||(j.ab=[])).push({ef,tr,ts:Date.now()});commit(viewId);mFicha(id);toast(`${j.n} pagó ${g(ef+tr)} a cuenta`)}
+  else if(a==='delab'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Borrar?';return}const j=jug(id);j.ab.splice(+b.dataset.i,1);commit(viewId);mFicha(id);toast('Pago borrado')}
   else if(a==='nent')mEntrada();
   else if(a==='delf'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Borrar?';return}const j=jug(id);j.e.splice(+b.dataset.i,1);if(!j.e.length)s.j=s.j.filter(x=>x!==j);commit(viewId);j.e.length?mFicha(id):cerrarM();toast('Entrada borrada')}
   else if(a==='okent'){const n=pick?jug(pick)?.n||'':$('#fn').value;if(entrada(n,num($('#fm').value),tipo))cerrarM()}
-  else if(a==='okre'){const j=jug(id),m=num($('#fm').value),tp=tipo;if(!m){toast('Poné el monto');return}j.e.push({m,t:tp,ts:Date.now()});cerrarM();commit(viewId);toast('Recompra de '+j.n+': '+g(m)+(tp==='cash'?' cash':' a cuenta'))}
+  else if(a==='okre'){const j=jug(id),m=num($('#fm').value),tp=tipo;if(!m){toast('Poné el monto');return}j.e.push({m,t:tp,ts:Date.now()});cerrarM();commit(viewId);toast('Recompra de '+j.n+': '+g(m)+' '+TL[tp])}
   else if(a==='undo'){const j=jug(id),so=j.s;if(so&&so.did){const d=DL().find(x=>x.id===so.did);if(d&&d.pagos&&d.pagos.length){toast('No se puede deshacer: esa deuda ya tuvo pagos');return}if(d)S.deudas.items=DL().filter(x=>x.id!==so.did)}
     if(so)revertir(so.ap,so.ts);j.s=null;persist('deudas');commit(viewId);toast(j.n+' volvió a la mesa')}
   else if(a==='okret'){const i=$('#ff');if(i.value.trim()===''){toast('Poné las fichas con las que sale');return}
-    const j=jug(id),f=num(i.value),neto=f-cj(j).cta,ts=Date.now(),D=deudaDe(j.n),so={f,ts};let msg;
-    if(neto>0){const desc=Math.min(neto,D);if(desc){so.desc=desc;so.ap=aplicarPago(j.n,desc,'descuento',ts)}const pp=neto-desc;
-      msg=pp>0?`Pagale ${g(pp)} a ${j.n}`+(desc?` (se descontaron ${g(desc)} que debía)`:''):`${j.n}: se descontaron ${g(desc)} de su deuda, no le pagás nada`}
-    else if(neto<0){const owe=-neto,fp=$('#fp'),pa=fp.value.trim()===''?owe:Math.min(owe,num(fp.value)),q=owe-pa;so.cob=pa;
-      if(q>0){const d={id:'d-'+nid(),n:j.n,monto:q,resto:q,sid:viewId,fecha:S[viewId].fecha,ts,pagos:[]};ensureD().push(d);so.did=d.id}
-      msg=q>0?(pa?`${j.n} pagó ${g(pa)} y queda debiendo ${g(q)}`:`${j.n} queda debiendo ${g(q)}`):`${j.n} te pagó ${g(owe)}`}
+    const C=retCtx(id),{j,f,neto,D}=C,ts=Date.now(),so={f,ts};let msg;
+    const xe=$('#xe'),xt=$('#xt'),showP=!$('#pbox').hidden,e1=showP?num(xe.value):0,e2=showP?num(xt.value):0,P=e1+e2;
+    const nuevaDeuda=m=>{const d={id:'d-'+nid(),n:j.n,monto:m,resto:m,sid:viewId,fecha:S[viewId].fecha,ts,pagos:[]};ensureD().push(d);return d.id};
+    if(neto>0){if(P<neto-D){toast('Te falta pagarle '+g(neto-D-P));return}so.pe=e1;so.pt=e2;const dd=P-neto;
+      if(dd<0){so.desc=-dd;so.ap=aplicarPago(j.n,-dd,'descuento',ts)}else if(dd>0){so.add=dd;so.did=nuevaDeuda(dd)}
+      const fin=deudaDe(j.n);msg=P>0?`Le pagaste ${g(P)} a ${j.n}`+(fin?` · queda debiendo ${g(fin)}`:so.desc?' · deuda saldada':''):`${j.n}: se descontaron ${g(so.desc||0)} de su deuda`+(fin?` · todavía debe ${g(fin)}`:'')}
+    else if(neto<0){const owe=-neto,pa=Math.min(owe,P);so.ce=Math.min(e1,owe);so.ct=Math.min(e2,owe-so.ce);const q=owe-so.ce-so.ct;
+      if(q>0)so.did=nuevaDeuda(q);msg=q>0?(pa?`${j.n} pagó ${g(pa)} y queda debiendo ${g(q)}`:`${j.n} queda debiendo ${g(q)}`):`${j.n} te pagó ${g(owe)}`}
     else msg=`${j.n} queda a mano`;
     j.s=so;cerrarM();persist('deudas');commit(viewId);toast(msg)}
   else if(a==='saldar')mSaldar(b.dataset.k);
@@ -444,11 +524,13 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const i=e.target;
   if(i.id==='fn'){if(pick){pick='';document.querySelectorAll('[data-pick]').forEach(x=>x.classList.remove('on'))}drawSug()}
   if(i.id==='fm'){document.querySelectorAll('[data-q]').forEach(x=>x.style.background='')}
-  if(i.id==='fp'){i.dataset.t=1}
-  if(i.id==='fm'||i.id==='ff'||i.id==='fc'||i.id==='fj'||i.id==='fp'||i.id==='fs'){const v=i.value.replace(/\D/g,'');i.value=v?g(+v):'';if(i.id==='ff'||i.id==='fp')calcRet($('[data-a=okret]').dataset.id)}});
+  if(i.id==='xe'||i.id==='xt'){$('#xe').dataset.t=1}
+  if(['fm','ff','fc','fj','fs','xe','xt','ae','at'].includes(i.id)){const v=i.value.replace(/\D/g,'');i.value=v?g(+v):'';if(i.id==='xe'||i.id==='xt'){const id2=$('[data-a=okret]').dataset.id,C=retCtx(id2),o=$(i.id==='xe'?'#xt':'#xe');let v=num(i.value);
+      if(C.comp){v=Math.min(v,C.T);i.value=g(v);o.value=g(C.T-v)}else if(C.kind==='cob'){v=Math.min(v,C.T-num(o.value));i.value=g(Math.max(0,v))}}
+    if(i.id==='ff'||i.id==='xe'||i.id==='xt')calcRet($('[data-a=okret]').dataset.id)}});
 document.addEventListener('change',e=>{const i=e.target;if(i.id==='fimp'&&i.files&&i.files[0]){importar(i.files[0]);return}if(i.id==='fp'){filt.p=i.value;render()}else if(i.id==='fd'){filt.d=i.value;render()}else if(i.id==='fh'){filt.h=i.value;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)cerrarM();
-  if(e.key==='Enter'&&e.target.id==='ff'){e.preventDefault();$('[data-a=okret]').click()}
+  if(e.key==='Enter'&&['ff','xe','xt'].includes(e.target.id)){e.preventDefault();$('[data-a=okret]').click()}
   if(e.key==='Enter'&&e.target.id==='fn'){e.preventDefault();$('#fm').focus()}
   if(e.key==='Enter'&&e.target.id==='fm'){e.preventDefault();const k=$('[data-a=okent],[data-a=okre]');if(k)k.click()}});
 function route(){cerrarM();const h=location.hash.slice(1);view=['mesa','historial','jugadores','ranking','deudas'].includes(h)?h:'mesa';render();window.scrollTo(0,0)}
